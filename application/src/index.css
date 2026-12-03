@@ -1,0 +1,268 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Claude Research-Journal Editorial Palette — Warm Ivory Parchment */
+    --background: 45 29% 97%;           /* #FAF9F6 warm ivory parchment */
+    --foreground: 60 3% 8%;             /* #141413 near-black slate ink */
+
+    --card: 40 25% 99%;                 /* #FDFCFA crisp paper */
+    --card-foreground: 60 3% 8%;
+
+    --popover: 40 25% 99%;
+    --popover-foreground: 60 3% 8%;
+
+    --primary: 60 3% 8%;                /* #141413 dominant editorial ink */
+    --primary-foreground: 45 29% 97%;   /* #FAF9F6 ivory */
+
+    --secondary: 40 18% 93%;            /* #F0ECE4 warm stone */
+    --secondary-foreground: 60 3% 10%;
+
+    --muted: 40 16% 92%;                /* #EFEBE3 */
+    --muted-foreground: 32 7% 39%;      /* #6B655D WCAG AA ink */
+
+    --accent: 38 20% 90%;               /* #EAE5DC hover stone */
+    --accent-foreground: 60 3% 8%;
+
+    --clay: 15 56% 52%;                 /* #C96442 single earthy clay accent */
+
+    --destructive: 0 72% 51%;           /* #DC2626 */
+    --destructive-foreground: 45 29% 97%;
+
+    --border: 36 14% 84%;               /* #DDD7CC crisp hairline */
+    --input: 36 14% 80%;
+    --ring: 60 3% 8%;
+
+    --radius: 0.25rem;
+
+    --sidebar-background: 40 20% 94%;   /* #F3EFE7 warm stone sidebar */
+    --sidebar-foreground: 60 3% 12%;
+    --sidebar-primary: 60 3% 8%;
+    --sidebar-primary-foreground: 45 29% 97%;
+    --sidebar-accent: 38 18% 89%;
+    --sidebar-accent-foreground: 60 3% 8%;
+    --sidebar-border: 36 14% 84%;
+    --sidebar-ring: 60 3% 8%;
+
+    --status-card-up: 142 71% 36%;
+    --status-card-down: 0 72% 51%;
+    --status-card-paused: 32 8% 42%;
+    --status-card-warning: 32 95% 44%;
+
+    /* Emil Design Engineering motion curves */
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .dark {
+    /* Editorial Dark Ink — Warm Charcoal Paper (zero neon) */
+    --background: 40 7% 8%;             /* #151412 */
+    --foreground: 42 20% 93%;           /* #F1EEE8 */
+
+    --card: 40 6% 11%;                  /* #1D1C19 */
+    --card-foreground: 42 20% 93%;
+
+    --popover: 40 6% 11%;
+    --popover-foreground: 42 20% 93%;
+
+    --primary: 42 20% 93%;              /* #F1EEE8 bone ink */
+    --primary-foreground: 40 7% 8%;
+
+    --secondary: 38 6% 16%;
+    --secondary-foreground: 42 20% 93%;
+
+    --muted: 38 6% 15%;
+    --muted-foreground: 36 8% 64%;
+
+    --accent: 38 7% 19%;
+    --accent-foreground: 42 20% 95%;
+
+    --clay: 16 62% 59%;                 /* #D97757 warm clay */
+
+    --destructive: 0 72% 55%;
+    --destructive-foreground: 42 20% 95%;
+
+    --border: 36 8% 21%;                /* #383530 */
+    --input: 36 8% 23%;
+    --ring: 42 20% 93%;
+
+    --sidebar-background: 40 8% 6.5%;   /* #11100E */
+    --sidebar-foreground: 42 18% 90%;
+    --sidebar-primary: 42 20% 93%;
+    --sidebar-primary-foreground: 40 7% 8%;
+    --sidebar-accent: 38 7% 15%;
+    --sidebar-accent-foreground: 42 20% 95%;
+    --sidebar-border: 36 8% 18%;
+    --sidebar-ring: 42 20% 93%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans antialiased;
+    transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+  }
+
+  h1, h2, .font-display {
+    font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+    letter-spacing: -0.02em;
+  }
+
+  .tabular-nums,
+  table td,
+  table th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::selection {
+    background-color: hsl(var(--clay) / 0.22);
+    color: hsl(var(--foreground));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer utilities {
+  .scrollbar::-webkit-scrollbar,
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .scrollbar::-webkit-scrollbar-track,
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .scrollbar::-webkit-scrollbar-thumb,
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: hsl(var(--border));
+    border-radius: 2px;
+  }
+
+  .scrollbar::-webkit-scrollbar-thumb:hover,
+  .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+    background-color: hsl(var(--muted-foreground) / 0.5);
+  }
+
+  .scrollbar,
+  .custom-scrollbar {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--border)) transparent;
+  }
+
+  .sidebar-collapsed .sidebar {
+    width: 4rem;
+  }
+
+  .sidebar {
+    transition: width 200ms var(--ease-drawer);
+  }
+
+  /* Clean Editorial Parchment Canvas (replaces legacy cyber-grid-bg) */
+  .cyber-grid-bg {
+    background-color: hsl(var(--background));
+    background-image: none;
+  }
+
+  /* Hard-edged Editorial Paper Panel (replaces glowing cyber-panel) */
+  .cyber-panel {
+    @apply bg-card border border-border shadow-none rounded-sm;
+  }
+
+  /* Signature Editorial Primary CTA: flat top, subtly curved bottom */
+  .editorial-cta {
+    border-radius: 0 0 0.5rem 0.5rem;
+  }
+
+  /* Inverted Near-Black Editorial Feature Cards (Ivory <-> Near-Black rhythm) */
+  .kpi-cyber-up,
+  .kpi-cyber-down,
+  .kpi-cyber-paused,
+  .kpi-cyber-warn,
+  .kpi-cyber-violet,
+  .kpi-cyber-neutral {
+    background: #141413;
+    color: #FAF9F6;
+    border: 1px solid #2A2926;
+    border-radius: 0.25rem;
+    box-shadow: none;
+  }
+
+  .dark .kpi-cyber-up,
+  .dark .kpi-cyber-down,
+  .dark .kpi-cyber-paused,
+  .dark .kpi-cyber-warn,
+  .dark .kpi-cyber-violet,
+  .dark .kpi-cyber-neutral {
+    background: #1B1A17;
+    border-color: #312F2B;
+  }
+
+  .kpi-cyber-up {
+    border-top: 3px solid #16A34A;
+  }
+
+  .kpi-cyber-down {
+    border-top: 3px solid #DC2626;
+  }
+
+  .kpi-cyber-warn {
+    border-top: 3px solid #D97706;
+  }
+
+  .kpi-cyber-violet {
+    border-top: 3px solid #C96442;
+  }
+
+  .kpi-cyber-paused {
+    border-top: 3px solid #78716C;
+  }
+
+  .kpi-cyber-neutral {
+    border-top: 3px solid #A8A29E;
+  }
+
+  /* Suppress legacy neon grid overlay on KPI cards */
+  .kpi-cyber-grid-overlay {
+    display: none;
+  }
+
+  .status-card-up {
+    background-color: #16A34A;
+    border-color: #15803D;
+    color: #FAF9F6;
+  }
+
+  .status-card-down {
+    background-color: #DC2626;
+    border-color: #B91C1C;
+    color: #FAF9F6;
+  }
+
+  .status-card-paused {
+    background-color: #57534E;
+    border-color: #44403C;
+    color: #FAF9F6;
+  }
+
+  .status-card-warning {
+    background-color: #D97706;
+    border-color: #B45309;
+    color: #FAF9F6;
+  }
+}

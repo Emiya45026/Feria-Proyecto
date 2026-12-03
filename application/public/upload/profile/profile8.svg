@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" fill="none">
+  <!-- CEJJAS Monitor Avatar — Cesar Valenzuela -->
+  <defs>
+    <linearGradient id="bg8" x1="0" y1="0" x2="200" y2="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#050914"/>
+      <stop offset="100%" stop-color="#0E1730"/>
+    </linearGradient>
+    <linearGradient id="ring8" x1="20" y1="20" x2="180" y2="180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+  </defs>
+  <rect width="200" height="200" rx="44" fill="url(#bg8)"/>
+  <rect x="6" y="6" width="188" height="188" rx="40" stroke="url(#ring8)" stroke-width="3" stroke-opacity="0.75"/>
+  <polygon points="100,26 156,58 156,122 100,154 44,122 44,58" fill="#34D399" fill-opacity="0.08" stroke="url(#ring8)" stroke-width="3"/>
+  <circle cx="100" cy="76" r="22" stroke="#34D399" stroke-width="3.5" fill="#34D399" fill-opacity="0.14"/>
+  <path d="M62 128C66 108 82 98 100 98C118 98 134 108 138 128" stroke="#38BDF8" stroke-width="4" stroke-linecap="round"/>
+  <text x="100" y="176" text-anchor="middle" fill="#34D399" font-family="monospace" font-size="16" font-weight="bold" letter-spacing="2">OP-08</text>
+</svg>

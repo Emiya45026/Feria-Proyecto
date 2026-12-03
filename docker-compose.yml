@@ -1,0 +1,45 @@
+services:
+  cejjas-monitor:
+    build:
+      context: ./server/core_backend-server
+      dockerfile: Dockerfile
+    image: cejjas-monitor/cejjas-monitor:latest
+    container_name: cejjas-monitor
+    restart: unless-stopped
+    ports:
+      - "8090:8090"
+    environment:
+      - PB_PUBLIC_DIR=/app/pb_public
+      - CEJJAS_ENGINE_URL=http://cejjas-engine:8091
+      - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_BASE_URL=${AI_BASE_URL:-https://api.deepseek.com}
+      - AI_MODEL=${AI_MODEL:-deepseek-chat}
+      - AI_RATE_LIMIT_PER_MIN=${AI_RATE_LIMIT_PER_MIN:-10}
+    volumes:
+      - pb_data:/mnt/pb_data
+      - ./application/dist:/app/pb_public:ro
+    ulimits:
+      nofile:
+        soft: 4096
+        hard: 8192
+
+  cejjas-engine:
+    build:
+      context: ./server/service-operation
+      dockerfile: Dockerfile
+    image: cejjas-monitor/cejjas-engine:latest
+    container_name: cejjas-engine
+    restart: unless-stopped
+    expose:
+      - "8091"
+    environment:
+      - PORT=8091
+      - POCKETBASE_ENABLED=true
+      - POCKETBASE_URL=http://cejjas-monitor:8090
+      - ENABLE_LOGGING=true
+    depends_on:
+      - cejjas-monitor
+
+volumes:
+  pb_data:

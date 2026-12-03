@@ -1,0 +1,33 @@
+
+import { CommonTranslations } from '../types/common';
+
+export const commonTranslations: CommonTranslations = {
+  welcome: "Welcome",
+  logout: "Logout",
+  language: "Language",
+  spanish: "Español",
+  english: "English",
+  khmer: "ភាសាខ្មែរ",
+  german: "Deutsch",
+  korean: "한국어",
+  japanese: "日本語",
+  simplifiedChinese: "简体中文",
+  goodMorning: "Good morning",
+  goodAfternoon: "Good afternoon",
+  goodEvening: "Good evening",
+  profile: "Profile",
+  settings: "Settings",
+  documentation: "Documentation",
+  notifications: "Notifications",
+  close: "Close",
+  cancel: "Cancel",
+  view: "View",
+  edit: "Edit",
+  delete: "Delete",
+  status: "Status",
+  time: "Time",
+  title: "Title",
+  description: "Description",
+  success: "Success",
+  error: "Error",
+};

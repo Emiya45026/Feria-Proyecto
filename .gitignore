@@ -1,0 +1,27 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment & Secrets (NEVER commit real keys)
+.env
+.env.local
+.env.*.local
+server/service-operation/.env
+!.env.example
+!server/service-operation/.env.example
+
+# Node / Frontend builds
+node_modules/
+application/node_modules/
+application/dist/
+*.log
+
+# Compiled executables & local PocketBase databases
+dist/
+pb_data/
+*.db
+*.db-shm
+*.db-wal
+*.exe
