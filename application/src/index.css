@@ -4,52 +4,61 @@
 
 @layer base {
   :root {
-    /* Claude Research-Journal Editorial Palette — Warm Ivory Parchment */
-    --background: 45 29% 97%;           /* #FAF9F6 warm ivory parchment */
-    --foreground: 60 3% 8%;             /* #141413 near-black slate ink */
+    /* Muted Elegance Palette — Welkin Studio
+       Canvas: #FAF9F5 | Linen: #F0EFEA | Mist: #EAEAEA
+       Slate: #C6CAD3 | Sand: #DCCEC1 | Taupe: #B6AEAB | Olive Ink: #39392F */
+    --me-linen: 50 17% 93%;             /* #F0EFEA */
+    --me-mist: 0 0% 92%;                /* #EAEAEA */
+    --me-slate: 222 14% 80%;            /* #C6CAD3 */
+    --me-sand: 29 28% 81%;              /* #DCCEC1 */
+    --me-taupe: 16 7% 69%;              /* #B6AEAB */
+    --me-olive: 60 10% 20%;             /* #39392F */
 
-    --card: 40 25% 99%;                 /* #FDFCFA crisp paper */
-    --card-foreground: 60 3% 8%;
+    --background: 48 33% 97%;           /* #FAF9F5 alabaster canvas */
+    --foreground: 60 10% 20%;           /* #39392F deep olive charcoal */
 
-    --popover: 40 25% 99%;
-    --popover-foreground: 60 3% 8%;
+    --card: 48 25% 99%;                 /* #FDFDFB crisp elevated paper */
+    --card-foreground: 60 10% 20%;
 
-    --primary: 60 3% 8%;                /* #141413 dominant editorial ink */
-    --primary-foreground: 45 29% 97%;   /* #FAF9F6 ivory */
+    --popover: 48 25% 99%;
+    --popover-foreground: 60 10% 20%;
 
-    --secondary: 40 18% 93%;            /* #F0ECE4 warm stone */
-    --secondary-foreground: 60 3% 10%;
+    --primary: 60 10% 20%;              /* #39392F deep olive ink */
+    --primary-foreground: 48 33% 97%;   /* #FAF9F5 alabaster */
 
-    --muted: 40 16% 92%;                /* #EFEBE3 */
-    --muted-foreground: 32 7% 39%;      /* #6B655D WCAG AA ink */
+    --secondary: 50 17% 93%;            /* #F0EFEA warm linen */
+    --secondary-foreground: 60 10% 20%;
 
-    --accent: 38 20% 90%;               /* #EAE5DC hover stone */
-    --accent-foreground: 60 3% 8%;
+    --muted: 0 0% 92%;                  /* #EAEAEA soft mist */
+    --muted-foreground: 26 7% 41%;      /* #6E6762 WCAG AA taupe-olive */
 
-    --clay: 15 56% 52%;                 /* #C96442 single earthy clay accent */
+    --accent: 29 28% 87%;               /* soft wash of #DCCEC1 warm sand */
+    --accent-foreground: 60 10% 20%;
 
-    --destructive: 0 72% 51%;           /* #DC2626 */
-    --destructive-foreground: 45 29% 97%;
+    --clay: 222 17% 52%;                /* refined muted slate-blue accent from #C6CAD3 */
 
-    --border: 36 14% 84%;               /* #DDD7CC crisp hairline */
-    --input: 36 14% 80%;
-    --ring: 60 3% 8%;
+    --destructive: 0 58% 48%;           /* editorial muted crimson */
+    --destructive-foreground: 48 33% 97%;
+
+    --border: 18 10% 79%;               /* soft taupe-slate hairline */
+    --input: 16 8% 73%;                 /* #BEB7B4 */
+    --ring: 60 10% 20%;                 /* #39392F */
 
     --radius: 0.25rem;
 
-    --sidebar-background: 40 20% 94%;   /* #F3EFE7 warm stone sidebar */
-    --sidebar-foreground: 60 3% 12%;
-    --sidebar-primary: 60 3% 8%;
-    --sidebar-primary-foreground: 45 29% 97%;
-    --sidebar-accent: 38 18% 89%;
-    --sidebar-accent-foreground: 60 3% 8%;
-    --sidebar-border: 36 14% 84%;
-    --sidebar-ring: 60 3% 8%;
+    --sidebar-background: 50 17% 93%;   /* #F0EFEA warm linen sidebar */
+    --sidebar-foreground: 60 10% 20%;
+    --sidebar-primary: 60 10% 20%;
+    --sidebar-primary-foreground: 48 33% 97%;
+    --sidebar-accent: 29 28% 85%;       /* #E3D8CD warm sand hover */
+    --sidebar-accent-foreground: 60 10% 20%;
+    --sidebar-border: 18 10% 79%;
+    --sidebar-ring: 60 10% 20%;
 
-    --status-card-up: 142 71% 36%;
-    --status-card-down: 0 72% 51%;
-    --status-card-paused: 32 8% 42%;
-    --status-card-warning: 32 95% 44%;
+    --status-card-up: 142 52% 36%;
+    --status-card-down: 0 58% 48%;
+    --status-card-paused: 16 7% 52%;
+    --status-card-warning: 32 72% 44%;
 
     /* Emil Design Engineering motion curves */
     --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -58,45 +67,52 @@
   }
 
   .dark {
-    /* Editorial Dark Ink — Warm Charcoal Paper (zero neon) */
-    --background: 40 7% 8%;             /* #151412 */
-    --foreground: 42 20% 93%;           /* #F1EEE8 */
+    /* Muted Elegance Dark — Deep Olive Charcoal (#39392F family) & Alabaster */
+    --me-linen: 50 17% 93%;
+    --me-mist: 0 0% 92%;
+    --me-slate: 222 14% 80%;
+    --me-sand: 29 28% 81%;
+    --me-taupe: 16 7% 69%;
+    --me-olive: 60 10% 20%;
 
-    --card: 40 6% 11%;                  /* #1D1C19 */
-    --card-foreground: 42 20% 93%;
+    --background: 60 10% 12%;           /* #22221C deep olive charcoal */
+    --foreground: 48 33% 94%;           /* #F4F2EA alabaster ink */
 
-    --popover: 40 6% 11%;
-    --popover-foreground: 42 20% 93%;
+    --card: 60 10% 16%;                 /* #2D2D25 elevated olive */
+    --card-foreground: 48 33% 94%;
 
-    --primary: 42 20% 93%;              /* #F1EEE8 bone ink */
-    --primary-foreground: 40 7% 8%;
+    --popover: 60 10% 16%;
+    --popover-foreground: 48 33% 94%;
 
-    --secondary: 38 6% 16%;
-    --secondary-foreground: 42 20% 93%;
+    --primary: 48 33% 94%;              /* #F4F2EA alabaster CTA */
+    --primary-foreground: 60 10% 16%;   /* #2D2D25 */
 
-    --muted: 38 6% 15%;
-    --muted-foreground: 36 8% 64%;
+    --secondary: 60 10% 20%;            /* #39392F exact olive swatch */
+    --secondary-foreground: 48 33% 94%;
 
-    --accent: 38 7% 19%;
-    --accent-foreground: 42 20% 95%;
+    --muted: 60 9% 22%;
+    --muted-foreground: 16 7% 69%;      /* #B6AEAB exact muted taupe */
 
-    --clay: 16 62% 59%;                 /* #D97757 warm clay */
+    --accent: 60 10% 25%;
+    --accent-foreground: 48 33% 96%;
 
-    --destructive: 0 72% 55%;
-    --destructive-foreground: 42 20% 95%;
+    --clay: 222 18% 77%;                /* #BAC1CF luminous cool slate from #C6CAD3 */
 
-    --border: 36 8% 21%;                /* #383530 */
-    --input: 36 8% 23%;
-    --ring: 42 20% 93%;
+    --destructive: 0 60% 56%;
+    --destructive-foreground: 48 33% 96%;
 
-    --sidebar-background: 40 8% 6.5%;   /* #11100E */
-    --sidebar-foreground: 42 18% 90%;
-    --sidebar-primary: 42 20% 93%;
-    --sidebar-primary-foreground: 40 7% 8%;
-    --sidebar-accent: 38 7% 15%;
-    --sidebar-accent-foreground: 42 20% 95%;
-    --sidebar-border: 36 8% 18%;
-    --sidebar-ring: 42 20% 93%;
+    --border: 60 8% 26%;                /* #47473D */
+    --input: 60 8% 29%;
+    --ring: 29 28% 81%;                 /* #DCCEC1 warm sand ring */
+
+    --sidebar-background: 60 11% 9.5%;  /* #1B1B16 */
+    --sidebar-foreground: 50 17% 90%;
+    --sidebar-primary: 48 33% 94%;
+    --sidebar-primary-foreground: 60 10% 16%;
+    --sidebar-accent: 60 10% 20%;       /* #39392F */
+    --sidebar-accent-foreground: 48 33% 95%;
+    --sidebar-border: 60 8% 22%;
+    --sidebar-ring: 29 28% 81%;
   }
 }
 
@@ -122,7 +138,7 @@
   }
 
   ::selection {
-    background-color: hsl(var(--clay) / 0.22);
+    background-color: hsl(var(--me-sand) / 0.55);
     color: hsl(var(--foreground));
   }
 
@@ -189,16 +205,16 @@
     border-radius: 0 0 0.5rem 0.5rem;
   }
 
-  /* Inverted Near-Black Editorial Feature Cards (Ivory <-> Near-Black rhythm) */
+  /* Inverted Deep Olive Charcoal Feature Cards (#39392F <-> #FAF9F5 rhythm) */
   .kpi-cyber-up,
   .kpi-cyber-down,
   .kpi-cyber-paused,
   .kpi-cyber-warn,
   .kpi-cyber-violet,
   .kpi-cyber-neutral {
-    background: #141413;
-    color: #FAF9F6;
-    border: 1px solid #2A2926;
+    background: #39392F;
+    color: #FAF9F5;
+    border: 1px solid #4D4D40;
     border-radius: 0.25rem;
     box-shadow: none;
   }
@@ -209,32 +225,32 @@
   .dark .kpi-cyber-warn,
   .dark .kpi-cyber-violet,
   .dark .kpi-cyber-neutral {
-    background: #1B1A17;
-    border-color: #312F2B;
+    background: #2B2B23;
+    border-color: #45453A;
   }
 
   .kpi-cyber-up {
-    border-top: 3px solid #16A34A;
+    border-top: 3px solid #6E9E7A;
   }
 
   .kpi-cyber-down {
-    border-top: 3px solid #DC2626;
+    border-top: 3px solid #C65D57;
   }
 
   .kpi-cyber-warn {
-    border-top: 3px solid #D97706;
+    border-top: 3px solid #D4A15E;
   }
 
   .kpi-cyber-violet {
-    border-top: 3px solid #C96442;
+    border-top: 3px solid #C6CAD3;
   }
 
   .kpi-cyber-paused {
-    border-top: 3px solid #78716C;
+    border-top: 3px solid #B6AEAB;
   }
 
   .kpi-cyber-neutral {
-    border-top: 3px solid #A8A29E;
+    border-top: 3px solid #DCCEC1;
   }
 
   /* Suppress legacy neon grid overlay on KPI cards */
@@ -243,26 +259,74 @@
   }
 
   .status-card-up {
-    background-color: #16A34A;
-    border-color: #15803D;
-    color: #FAF9F6;
+    background-color: #5C8967;
+    border-color: #4D7557;
+    color: #FAF9F5;
   }
 
   .status-card-down {
-    background-color: #DC2626;
-    border-color: #B91C1C;
-    color: #FAF9F6;
+    background-color: #B8524C;
+    border-color: #9E433E;
+    color: #FAF9F5;
   }
 
   .status-card-paused {
-    background-color: #57534E;
-    border-color: #44403C;
-    color: #FAF9F6;
+    background-color: #827B78;
+    border-color: #6D6663;
+    color: #FAF9F5;
   }
 
   .status-card-warning {
-    background-color: #D97706;
-    border-color: #B45309;
-    color: #FAF9F6;
+    background-color: #C28F4E;
+    border-color: #A87A3F;
+    color: #FAF9F5;
+  }
+
+  .animate-cejjas-popup {
+    transform-origin: bottom center;
+    animation: cejjas-popup-in 240ms var(--ease-out) both;
+  }
+
+  .animate-cejjas-popup-item {
+    transform-origin: bottom center;
+    animation: cejjas-popup-item 200ms var(--ease-out) both;
+  }
+
+  .animate-cejjas-reply {
+    transform-origin: top center;
+    animation: cejjas-reply-in 260ms var(--ease-out) both;
+  }
+}
+
+@keyframes cejjas-reply-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cejjas-popup-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cejjas-popup-item {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }

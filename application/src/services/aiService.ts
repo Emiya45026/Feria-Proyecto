@@ -91,8 +91,73 @@ export interface AIStatusResponse {
   ai_configured: boolean;
   ai_provider: string;
   ai_model: string;
+  ai_reasoning_effort?: string;
   ai_mode: "live" | "fallback";
   rate_limit_per_min?: number;
+}
+
+export type AIChatMode = "executive" | "technical";
+
+export interface AIChatHistoryItem {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface AIChatRequest {
+  language: "es" | "en";
+  chat_mode: AIChatMode;
+  message: string;
+  history?: AIChatHistoryItem[];
+}
+
+export interface AIChatContextSummary {
+  services_total: number;
+  services_up: number;
+  services_warning: number;
+  services_down: number;
+  services_paused: number;
+  servers_total: number;
+  servers_up: number;
+  servers_down: number;
+  servers_high_load: number;
+  assets_total: number;
+  critical_assets: number;
+  ssl_total: number;
+  ssl_at_risk: number;
+  ssl_expired: number;
+  dockers_total: number;
+  dockers_down: number;
+  open_incidents: number;
+  active_maintenance: number;
+  collected_at: string;
+}
+
+export interface AIChatContextResponse {
+  ai_configured: boolean;
+  ai_provider: string;
+  ai_model: string;
+  ai_reasoning_effort?: string;
+  ai_mode: "live" | "fallback";
+  context_summary: AIChatContextSummary;
+}
+
+export interface AIChatResponse {
+  mode: "live" | "fallback";
+  chat_mode: AIChatMode;
+  provider: string;
+  model: string;
+  generated_at: string;
+  tokens_used?: number;
+  prompt_tokens?: number;
+  completion_tokens?: number;
+  reply: string;
+  highlights: string[];
+  suggested_actions: string[];
+  suggested_commands?: string[];
+  follow_up_questions: string[];
+  context_summary: AIChatContextSummary;
+  filtered_commands_count?: number;
+  fallback_notice?: string;
 }
 
 function buildAuthHeaders(): Record<string, string> {
@@ -146,5 +211,31 @@ export const aiService = {
       throw new Error(data?.error || `AI diagnosis failed with HTTP ${res.status}`);
     }
     return data as AIDiagnoseResponse;
+  },
+
+  async getChatContext(): Promise<AIChatContextResponse> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(`${endpoint}/api/cejjas/ai-chat-context`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`AI chat context failed with HTTP ${res.status}`);
+    }
+    return res.json();
+  },
+
+  async chat(req: AIChatRequest): Promise<AIChatResponse> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(`${endpoint}/api/cejjas/ai-chat`, {
+      method: "POST",
+      headers: buildAuthHeaders(),
+      body: JSON.stringify(req),
+    });
+
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || `AI chat failed with HTTP ${res.status}`);
+    }
+    return data as AIChatResponse;
   },
 };

@@ -9,6 +9,7 @@ import {
   Globe,
   Cpu,
   Activity,
+  Bot,
   Bell,
   User,
   Settings,
@@ -28,6 +29,7 @@ import { useEffect, useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useNavigate } from "react-router-dom";
 import { useSidebar } from "@/contexts/SidebarContext";
+import { useAIChat } from "@/contexts/AIChatContext";
 
 interface HeaderProps {
   currentUser: AuthUser | null;
@@ -38,6 +40,7 @@ export const Header = ({ currentUser, onLogout }: HeaderProps) => {
   const { theme, toggleTheme } = useTheme();
   const { language, setLanguage, t } = useLanguage();
   const { sidebarCollapsed, toggleSidebar, isMobileOpen, toggleMobileMenu } = useSidebar();
+  const { openChat } = useAIChat();
   const [greeting, setGreeting] = useState<string>("");
   const navigate = useNavigate();
 
@@ -99,6 +102,16 @@ export const Header = ({ currentUser, onLogout }: HeaderProps) => {
           >
             <Activity className="h-3.5 w-3.5 mr-1.5 text-[hsl(var(--clay))]" />
             {isEs ? "Analizador" : "Analyzer"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs px-2.5"
+            onClick={() => openChat()}
+            title={isEs ? "Abrir Chat IA (Ejecutivo / Técnico TI)" : "Open AI Chat (Executive / Technical IT)"}
+          >
+            <Bot className="h-3.5 w-3.5 mr-1.5 text-[hsl(var(--clay))]" />
+            {isEs ? "Chat IA" : "AI Chat"}
           </Button>
           <Button
             variant="outline"

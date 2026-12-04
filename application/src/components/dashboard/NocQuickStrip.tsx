@@ -70,8 +70,8 @@ export const NocQuickStrip: React.FC<NocQuickStripProps> = ({ services }) => {
     <div className="mb-6 rounded-sm border border-border bg-card p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-9 w-9 items-center justify-center rounded-sm bg-[#141413] text-[#FAF9F6] shrink-0">
-            <Activity className="h-4 w-4 text-[#C96442]" />
+          <span className="inline-flex h-9 w-9 items-center justify-center rounded-sm bg-[#39392F] text-[#FAF9F5] shrink-0">
+            <Activity className="h-4 w-4 text-[#DCCEC1]" />
           </span>
           <div>
             <div className="flex items-center gap-2">

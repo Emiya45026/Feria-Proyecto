@@ -47,13 +47,13 @@ export const SSLCertificateStatusCards = ({ certificates }: SSLCertificateStatus
           className={`rounded-sm overflow-hidden transition-[border-color] duration-150 relative z-10 ${skin}`}
         >
           <CardHeader className="pb-2 relative z-10">
-            <CardTitle className="text-[11px] font-mono uppercase tracking-wider text-[#A8A29E]">
+            <CardTitle className="text-[11px] font-mono uppercase tracking-wider text-[#B6AEAB]">
               {label}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex items-center justify-between relative z-10">
-            <span className="text-4xl font-display font-medium tabular-nums text-[#FAF9F6]">{value}</span>
-            <div className="rounded-sm p-2.5 border border-[#2F2D2A] bg-[#1F1E1B] text-[#FAF9F6]">
+            <span className="text-4xl font-display font-medium tabular-nums text-[#FAF9F5]">{value}</span>
+            <div className="rounded-sm p-2.5 border border-[#4D4D40] bg-[#2E2E26] text-[#DCCEC1]">
               <Icon className="h-5 w-5" />
             </div>
           </CardContent>

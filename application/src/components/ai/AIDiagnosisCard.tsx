@@ -461,12 +461,12 @@ export const AIDiagnosisCard: React.FC<AIDiagnosisCardProps> = ({
                     </div>
                     <p className="text-muted-foreground leading-relaxed">{step.detail}</p>
                     {step.command && (
-                      <div className="flex items-center justify-between gap-2 rounded-sm bg-[#141413] border border-[#2A2926] px-2.5 py-1.5 font-mono text-[11px] text-[#FAF9F6]">
+                      <div className="flex items-center justify-between gap-2 rounded-sm bg-[#39392F] border border-[#4D4D40] px-2.5 py-1.5 font-mono text-[11px] text-[#FAF9F5]">
                         <code className="overflow-x-auto whitespace-nowrap">{step.command}</code>
                         <Button
                           size="icon"
                           variant="ghost"
-                          className="h-6 w-6 shrink-0 text-[#A8A29E] hover:text-[#FAF9F6] hover:bg-[#262522]"
+                          className="h-6 w-6 shrink-0 text-[#B6AEAB] hover:text-[#FAF9F5] hover:bg-white/10"
                           onClick={() => handleCopyCommand(step.command!, idx)}
                           title={isEs ? "Copiar comando" : "Copy command"}
                         >

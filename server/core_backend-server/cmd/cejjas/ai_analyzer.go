@@ -35,13 +35,14 @@ const (
 )
 
 type aiConfig struct {
-	APIKey         string
-	BaseURL        string
-	Model          string
-	Provider       string
-	Configured     bool
-	Mode           string // "live" | "fallback"
-	RateLimitPerMn int
+	APIKey          string
+	BaseURL         string
+	Model           string
+	ReasoningEffort string
+	Provider        string
+	Configured      bool
+	Mode            string // "live" | "fallback"
+	RateLimitPerMn  int
 }
 
 type AIMetricsSnapshot struct {
@@ -296,6 +297,7 @@ func resolveAIConfig() aiConfig {
 	if model == "" {
 		model = defaultAIModel
 	}
+	reasoningEffort := normalizeReasoningEffort(os.Getenv("AI_REASONING_EFFORT"))
 
 	rateLimit := defaultAIRateLimitMin
 	if raw := strings.TrimSpace(os.Getenv("AI_RATE_LIMIT_PER_MIN")); raw != "" {
@@ -312,13 +314,23 @@ func resolveAIConfig() aiConfig {
 	}
 
 	return aiConfig{
-		APIKey:         apiKey,
-		BaseURL:        baseURL,
-		Model:          model,
-		Provider:       provider,
-		Configured:     configured,
-		Mode:           mode,
-		RateLimitPerMn: rateLimit,
+		APIKey:          apiKey,
+		BaseURL:         baseURL,
+		Model:           model,
+		ReasoningEffort: reasoningEffort,
+		Provider:        provider,
+		Configured:      configured,
+		Mode:            mode,
+		RateLimitPerMn:  rateLimit,
+	}
+}
+
+func normalizeReasoningEffort(raw string) string {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "low", "medium", "high", "xhigh":
+		return strings.ToLower(strings.TrimSpace(raw))
+	default:
+		return ""
 	}
 }
 
@@ -333,6 +345,8 @@ func inferAIProvider(baseURL string) string {
 		return "gemini"
 	case strings.Contains(lower, "groq.com"):
 		return "groq"
+	case strings.Contains(lower, "abliteration"):
+		return "abliteration"
 	case strings.Contains(lower, "127.0.0.1"), strings.Contains(lower, "localhost"), strings.Contains(lower, "ollama"):
 		return "ollama"
 	default:
@@ -380,16 +394,17 @@ func filterUnsafeCommand(cmd string) (string, bool) {
 }
 
 func registerCejjasAIRoutes(e *core.ServeEvent) {
-	aiClient := &http.Client{Timeout: 35 * time.Second}
+	aiClient := &http.Client{Timeout: 90 * time.Second}
 
 	e.Router.GET("/api/cejjas/ai-status", func(re *core.RequestEvent) error {
 		cfg := resolveAIConfig()
 		return re.JSON(http.StatusOK, map[string]any{
-			"ai_configured":      cfg.Configured,
-			"ai_provider":        cfg.Provider,
-			"ai_model":           cfg.Model,
-			"ai_mode":            cfg.Mode,
-			"rate_limit_per_min": cfg.RateLimitPerMn,
+			"ai_configured":       cfg.Configured,
+			"ai_provider":         cfg.Provider,
+			"ai_model":            cfg.Model,
+			"ai_reasoning_effort": cfg.ReasoningEffort,
+			"ai_mode":             cfg.Mode,
+			"rate_limit_per_min":  cfg.RateLimitPerMn,
 		})
 	}).Bind(apis.RequireAuth())
 
@@ -514,6 +529,8 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 		setCachedDiagnosis(cacheKey, res)
 		return re.JSON(http.StatusOK, res)
 	}).Bind(apis.RequireAuth())
+
+	registerCejjasAIChatRoutes(e, aiClient)
 }
 
 func enrichContextFromDB(app core.App, req *AIDiagnoseRequest) {
@@ -910,10 +927,10 @@ func callOpenAICompatibleAI(
 
 	userContent := "<telemetry_data>\n" + string(userPayload) + "\n</telemetry_data>"
 
-	chatBody, err := json.Marshal(map[string]any{
+	reqPayload := map[string]any{
 		"model":       cfg.Model,
 		"temperature": 0.2,
-		"max_tokens":  950,
+		"max_tokens":  4096,
 		"response_format": map[string]string{
 			"type": "json_object",
 		},
@@ -921,7 +938,12 @@ func callOpenAICompatibleAI(
 			{"role": "system", "content": systemPrompt},
 			{"role": "user", "content": userContent},
 		},
-	})
+	}
+	if cfg.ReasoningEffort != "" {
+		reqPayload["reasoning_effort"] = cfg.ReasoningEffort
+	}
+
+	chatBody, err := json.Marshal(reqPayload)
 	if err != nil {
 		return AIDiagnoseResponse{}, err
 	}

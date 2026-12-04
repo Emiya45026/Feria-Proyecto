@@ -109,18 +109,18 @@ const Login = () => {
 
       {/* Editorial Card */}
       <div className="w-full max-w-md border border-border bg-card rounded-sm overflow-hidden">
-        {/* Inverted Near-Black Journal Masthead */}
-        <div className="bg-[#141413] text-[#FAF9F6] px-6 py-6 border-b border-border">
+        {/* Inverted Deep Olive Charcoal Masthead */}
+        <div className="bg-[#39392F] text-[#FAF9F5] px-6 py-6 border-b border-border">
           <div className="flex items-center justify-between mb-4">
-            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#C96442]">
+            <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#DCCEC1]">
               CEJJAS MONITOR • CONSOLA TI
             </span>
-            <span className="font-mono text-[10px] text-[#A8A29E]">v1.0</span>
+            <span className="font-mono text-[10px] text-[#B6AEAB]">v1.0</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-display font-medium tracking-tight text-[#FAF9F6] leading-tight">
+          <h1 className="text-2xl sm:text-3xl font-display font-medium tracking-tight text-[#FAF9F5] leading-tight">
             {t("signInToYourAccount")}
           </h1>
-          <p className="text-xs text-[#A8A29E] mt-2 leading-relaxed">
+          <p className="text-xs text-[#C6CAD3] mt-2 leading-relaxed">
             {isEs
               ? "Supervisión de infraestructura, inventario de activos, sondas de red y diagnóstico asistido por IA."
               : "Infrastructure supervision, IT asset inventory, live network probes, and AI-assisted diagnostics."}
