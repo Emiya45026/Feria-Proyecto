@@ -3,6 +3,7 @@ export interface MenuTranslations {
   uptimeMonitoring: string;
   assetsCommand?: string;
   downLowAnalyzer?: string;
+  directTools?: string;
   instanceMonitoring: string;
   sslDomain: string;
   scheduleIncident: string;

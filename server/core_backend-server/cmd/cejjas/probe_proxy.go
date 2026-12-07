@@ -40,8 +40,12 @@ func registerCejjasRoutes(e *core.ServeEvent, engineURL string) {
 	})
 
 	registerCejjasAIRoutes(e)
+	registerCejjasDirectToolRoutes(e)
 
 	e.Router.GET("/api/cejjas/client-info", func(re *core.RequestEvent) error {
+		if _, _, _, ok := requireActiveUserAuth(e.App, re); !ok {
+			return nil
+		}
 		clientIP := strings.TrimSpace(re.RealIP())
 		if clientIP == "" {
 			if host, _, err := net.SplitHostPort(re.Request.RemoteAddr); err == nil {
@@ -80,6 +84,9 @@ func registerCejjasRoutes(e *core.ServeEvent, engineURL string) {
 	}).Bind(apis.RequireAuth())
 
 	e.Router.POST("/api/cejjas/probe", func(re *core.RequestEvent) error {
+		if _, _, _, ok := requireTechnicalRoleGuard(e.App, re); !ok {
+			return nil
+		}
 		body, err := io.ReadAll(io.LimitReader(re.Request.Body, 64*1024))
 		if err != nil {
 			return re.JSON(http.StatusBadRequest, map[string]any{

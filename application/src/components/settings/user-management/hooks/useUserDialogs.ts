@@ -19,7 +19,7 @@ export const useUserDialogs = () => {
       email: user.email,
       username: user.username,
       isActive: user.isActive !== undefined ? user.isActive : true,
-      role: user.role || "user",
+      role: user.role || "executive",
       avatar: user.avatar || "",
     });
     setIsDialogOpen(true);

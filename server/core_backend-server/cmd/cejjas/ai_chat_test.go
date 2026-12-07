@@ -1,8 +1,13 @@
 package main
 
 import (
+	"database/sql"
+	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
+
+	"github.com/pocketbase/pocketbase/core"
 )
 
 func TestNormalizeChatMode(t *testing.T) {
@@ -151,5 +156,161 @@ func TestNormalizeReasoningEffort(t *testing.T) {
 	}
 	if got := normalizeReasoningEffort("invalid"); got != "" {
 		t.Fatalf("expected empty for invalid effort, got %q", got)
+	}
+}
+
+func TestDeriveConversationTitleSanitizesAndTruncatesUTF8(t *testing.T) {
+	longPrompt := "   ¿Cuál es la causa raíz de la caída del servidor de facturación con token=secret999 en sucursal norte?   "
+	title := deriveConversationTitle(longPrompt, chatModeTechnical, "es")
+	if strings.Contains(title, "secret999") {
+		t.Fatalf("expected secret redacted in title, got %q", title)
+	}
+	if utf8.RuneCountInString(title) > maxAutoConversationTitleRunes {
+		t.Fatalf("expected title <= %d runes, got %d (%q)", maxAutoConversationTitleRunes, utf8.RuneCountInString(title), title)
+	}
+	if !strings.HasSuffix(title, "…") {
+		t.Fatalf("expected truncated title to end with ellipsis, got %q", title)
+	}
+
+	fallback := deriveConversationTitle("   ", chatModeExecutive, "es")
+	if fallback != "Consulta ejecutiva" {
+		t.Fatalf("expected executive fallback title, got %q", fallback)
+	}
+}
+
+func TestExtractHistoryFromStoredTurnsSkipsErrorsAndCaps(t *testing.T) {
+	turns := make([]AIChatStoredTurn, 0, 12)
+	for i := 0; i < 10; i++ {
+		turns = append(turns, AIChatStoredTurn{
+			ID:      "u",
+			Role:    "user",
+			Content: "pregunta de seguimiento",
+		})
+	}
+	turns = append(turns,
+		AIChatStoredTurn{ID: "e1", Role: "assistant", Content: "fallo de red", Error: "timeout"},
+		AIChatStoredTurn{ID: "a1", Role: "assistant", Content: "respuesta válida"},
+	)
+
+	history := extractHistoryFromStoredTurns(turns)
+	if len(history) != maxChatHistoryMessages {
+		t.Fatalf("expected %d history entries, got %d", maxChatHistoryMessages, len(history))
+	}
+	if history[len(history)-1].Content != "respuesta válida" {
+		t.Fatalf("expected last valid turn preserved, got %+v", history[len(history)-1])
+	}
+	for _, h := range history {
+		if h.Content == "fallo de red" {
+			t.Fatalf("expected errored turn to be excluded from history")
+		}
+	}
+}
+
+func TestChatConversationPersistenceAndOwnerIsolation(t *testing.T) {
+	app := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
+	if err := app.Bootstrap(); err != nil {
+		t.Fatalf("bootstrap failed: %v", err)
+	}
+	defer app.ResetBootstrapState()
+
+	if err := ensureAIChatConversationsCollection(app); err != nil {
+		t.Fatalf("ensureAIChatConversationsCollection failed: %v", err)
+	}
+
+	res1 := AIChatResponse{
+		Mode:        "fallback",
+		ChatMode:    chatModeTechnical,
+		Provider:    "deepseek",
+		Model:       "deepseek-chat",
+		GeneratedAt: "2026-12-04T19:00:00Z",
+		Reply:       "El servidor srv-db-01 presenta 92% de CPU.",
+		Highlights:  []string{"srv-db-01 CPU 92%"},
+	}
+
+	summary, u1, a1, err := appendTurnsToConversation(
+		app,
+		"users:alice",
+		"alice@empresa.com",
+		"",
+		"",
+		chatModeTechnical,
+		"es",
+		"¿Qué servidor tiene alta carga ahora?",
+		res1,
+	)
+	if err != nil {
+		t.Fatalf("appendTurnsToConversation create failed: %v", err)
+	}
+	if summary.ID == "" || u1 == "" || a1 == "" {
+		t.Fatalf("expected IDs populated, got summary=%+v u1=%q a1=%q", summary, u1, a1)
+	}
+	if summary.MessageCount != 2 {
+		t.Fatalf("expected 2 messages after first exchange, got %d", summary.MessageCount)
+	}
+
+	// Continue the same conversation
+	res2 := AIChatResponse{
+		Mode:        "fallback",
+		ChatMode:    chatModeTechnical,
+		Provider:    "deepseek",
+		Model:       "deepseek-chat",
+		GeneratedAt: "2026-12-04T19:05:00Z",
+		Reply:       "Revisa procesos con top y ps aux en srv-db-01.",
+	}
+	summary2, _, _, err := appendTurnsToConversation(
+		app,
+		"users:alice",
+		"alice@empresa.com",
+		summary.ID,
+		"",
+		chatModeTechnical,
+		"es",
+		"¿Cómo diagnostico el proceso culpable?",
+		res2,
+	)
+	if err != nil {
+		t.Fatalf("appendTurnsToConversation continue failed: %v", err)
+	}
+	if summary2.MessageCount != 4 {
+		t.Fatalf("expected 4 messages after continuation, got %d", summary2.MessageCount)
+	}
+
+	// Verify detail retrieval for Alice
+	rec, err := getOwnedChatConversationRecord(app, "users:alice", summary.ID)
+	if err != nil {
+		t.Fatalf("alice should read own conversation: %v", err)
+	}
+	detail := recordToConversationDetail(rec)
+	if len(detail.Messages) != 4 {
+		t.Fatalf("expected 4 persisted turns, got %d", len(detail.Messages))
+	}
+
+	// Verify Bob cannot read, rename, or delete Alice's conversation
+	if _, err := getOwnedChatConversationRecord(app, "users:bob", summary.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected ErrNoRows when bob accesses alice conversation, got %v", err)
+	}
+	if _, err := renameChatConversation(app, "users:bob", summary.ID, "Hijacked"); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected ErrNoRows when bob renames alice conversation, got %v", err)
+	}
+	if err := deleteChatConversation(app, "users:bob", summary.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected ErrNoRows when bob deletes alice conversation, got %v", err)
+	}
+
+	// Alice renames, lists, and deletes
+	renamed, err := renameChatConversation(app, "users:alice", summary.ID, "Incidente CPU srv-db-01")
+	if err != nil || renamed.Title != "Incidente CPU srv-db-01" {
+		t.Fatalf("rename failed: renamed=%+v err=%v", renamed, err)
+	}
+
+	list, err := listChatConversations(app, "users:alice", chatModeTechnical, "srv-db-01", 20)
+	if err != nil || len(list) != 1 || list[0].ID != summary.ID {
+		t.Fatalf("expected 1 filtered conversation, got %+v err=%v", list, err)
+	}
+
+	if err := deleteChatConversation(app, "users:alice", summary.ID); err != nil {
+		t.Fatalf("delete failed: %v", err)
+	}
+	if _, err := getOwnedChatConversationRecord(app, "users:alice", summary.ID); !errors.Is(err, sql.ErrNoRows) {
+		t.Fatalf("expected ErrNoRows after delete, got %v", err)
 	}
 }

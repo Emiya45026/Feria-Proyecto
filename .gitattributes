@@ -1,0 +1,6 @@
+# Enforce LF on Unix shell scripts, Dockerfiles, and Compose files even when edited on Windows
+*.sh text eol=lf
+Dockerfile text eol=lf
+Dockerfile.* text eol=lf
+docker-compose*.yml text eol=lf
+*.ps1 text eol=crlf

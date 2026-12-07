@@ -72,7 +72,37 @@ const UserTable = ({ users, onUserUpdate, onUserDelete }: UserTableProps) => {
                 </TableCell>
                 <TableCell className="font-mono text-xs">{user.username}</TableCell>
                 <TableCell>{user.email}</TableCell>
-                <TableCell>{user.role || (isEs ? "usuario" : "user")}</TableCell>
+                <TableCell>
+                  {(() => {
+                    const r = (user.role || "executive").toLowerCase();
+                    if (r === "superadmin") {
+                      return (
+                        <Badge variant="outline" className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 font-mono text-[11px]">
+                          Super Admin
+                        </Badge>
+                      );
+                    }
+                    if (r === "admin") {
+                      return (
+                        <Badge variant="outline" className="bg-primary/10 text-foreground border-border font-mono text-[11px]">
+                          {isEs ? "Administrador" : "Admin"}
+                        </Badge>
+                      );
+                    }
+                    if (r === "technical") {
+                      return (
+                        <Badge variant="outline" className="bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 font-mono text-[11px]">
+                          {isEs ? "Técnico TI" : "Technical IT"}
+                        </Badge>
+                      );
+                    }
+                    return (
+                      <Badge variant="outline" className="bg-secondary text-muted-foreground border-border font-mono text-[11px]">
+                        {isEs ? "Ejecutivo" : "Executive"}
+                      </Badge>
+                    );
+                  })()}
+                </TableCell>
                 <TableCell>
                   {user.isActive !== false ? (
                     <Badge variant="outline" className="bg-emerald-500/10 text-emerald-400 border-emerald-500/30">

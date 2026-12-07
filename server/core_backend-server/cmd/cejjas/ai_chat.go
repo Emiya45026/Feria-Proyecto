@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"sort"
@@ -33,10 +34,12 @@ type AIChatMessage struct {
 }
 
 type AIChatRequest struct {
-	Language string          `json:"language"`  // "es" | "en"
-	ChatMode string          `json:"chat_mode"` // "executive" | "technical"
-	Message  string          `json:"message"`
-	History  []AIChatMessage `json:"history,omitempty"`
+	Language          string          `json:"language"`  // "es" | "en"
+	ChatMode          string          `json:"chat_mode"` // "executive" | "technical"
+	Message           string          `json:"message"`
+	History           []AIChatMessage `json:"history,omitempty"`
+	ConversationID    string          `json:"conversation_id,omitempty"`
+	ConversationTitle string          `json:"conversation_title,omitempty"`
 }
 
 type AIChatContextSummary struct {
@@ -62,22 +65,26 @@ type AIChatContextSummary struct {
 }
 
 type AIChatResponse struct {
-	Mode                  string               `json:"mode"`      // "live" | "fallback"
-	ChatMode              string               `json:"chat_mode"` // "executive" | "technical"
-	Provider              string               `json:"provider"`
-	Model                 string               `json:"model"`
-	GeneratedAt           string               `json:"generated_at"`
-	TokensUsed            int                  `json:"tokens_used"`
-	PromptTokens          int                  `json:"prompt_tokens,omitempty"`
-	CompletionTokens      int                  `json:"completion_tokens,omitempty"`
-	Reply                 string               `json:"reply"`
-	Highlights            []string             `json:"highlights"`
-	SuggestedActions      []string             `json:"suggested_actions"`
-	SuggestedCommands     []string             `json:"suggested_commands,omitempty"`
-	FollowUpQuestions     []string             `json:"follow_up_questions"`
-	ContextSummary        AIChatContextSummary `json:"context_summary"`
-	FilteredCommandsCount int                  `json:"filtered_commands_count,omitempty"`
-	FallbackNotice        string               `json:"fallback_notice,omitempty"`
+	Mode                  string                     `json:"mode"`      // "live" | "fallback"
+	ChatMode              string                     `json:"chat_mode"` // "executive" | "technical"
+	Provider              string                     `json:"provider"`
+	Model                 string                     `json:"model"`
+	GeneratedAt           string                     `json:"generated_at"`
+	TokensUsed            int                        `json:"tokens_used"`
+	PromptTokens          int                        `json:"prompt_tokens,omitempty"`
+	CompletionTokens      int                        `json:"completion_tokens,omitempty"`
+	Reply                 string                     `json:"reply"`
+	Highlights            []string                   `json:"highlights"`
+	SuggestedActions      []string                   `json:"suggested_actions"`
+	SuggestedCommands     []string                   `json:"suggested_commands,omitempty"`
+	FollowUpQuestions     []string                   `json:"follow_up_questions"`
+	ContextSummary        AIChatContextSummary       `json:"context_summary"`
+	FilteredCommandsCount int                        `json:"filtered_commands_count,omitempty"`
+	FallbackNotice        string                     `json:"fallback_notice,omitempty"`
+	ConversationID        string                     `json:"conversation_id,omitempty"`
+	Conversation          *AIChatConversationSummary `json:"conversation,omitempty"`
+	UserTurnID            string                     `json:"user_turn_id,omitempty"`
+	AssistantTurnID       string                     `json:"assistant_turn_id,omitempty"`
 }
 
 type snapshotServiceItem struct {
@@ -155,6 +162,17 @@ type snapshotDiagnosisItem struct {
 	Created    string `json:"created,omitempty"`
 }
 
+type snapshotToolScanItem struct {
+	Tool          string `json:"tool"`
+	Target        string `json:"target"`
+	Profile       string `json:"profile,omitempty"`
+	Status        string `json:"status"`
+	FindingsCount int    `json:"findings_count"`
+	HighRiskCount int    `json:"high_risk_count,omitempty"`
+	Summary       string `json:"summary"`
+	Created       string `json:"created,omitempty"`
+}
+
 type aiEnvironmentSnapshot struct {
 	Summary          AIChatContextSummary      `json:"summary"`
 	Services         []snapshotServiceItem     `json:"services,omitempty"`
@@ -165,6 +183,7 @@ type aiEnvironmentSnapshot struct {
 	RecentIncidents  []snapshotIncidentItem    `json:"recent_incidents,omitempty"`
 	Maintenances     []snapshotMaintenanceItem `json:"maintenances,omitempty"`
 	RecentDiagnoses  []snapshotDiagnosisItem   `json:"recent_ai_diagnoses,omitempty"`
+	RecentToolScans  []snapshotToolScanItem    `json:"recent_tool_scans,omitempty"`
 }
 
 func normalizeChatMode(mode string) string {
@@ -177,11 +196,8 @@ func normalizeChatMode(mode string) string {
 }
 
 func sanitizeChatMessageText(input string) string {
-	cleaned := sanitizeText(input)
-	if len(cleaned) > maxChatMessageChars {
-		cleaned = cleaned[:maxChatMessageChars] + "..."
-	}
-	return cleaned
+	cleaned := escapePromptDelimiters(sanitizeText(input))
+	return truncateRunes(cleaned, maxChatMessageChars)
 }
 
 func sanitizeChatHistory(history []AIChatMessage) []AIChatMessage {
@@ -513,6 +529,28 @@ func collectEnvironmentSnapshot(app core.App) aiEnvironmentSnapshot {
 		snap.RecentDiagnoses = items
 	}
 
+	// 9. Recent Direct Tool Runs (Nmap / Nuclei / Prometheus — technical mode snapshot only)
+	if recs, err := app.FindRecordsByFilter(directToolRunsCollection, "id != ''", "-created", 6, 0); err == nil {
+		items := make([]snapshotToolScanItem, 0, len(recs))
+		for _, rec := range recs {
+			created := rec.GetString("created")
+			if len(created) > 16 {
+				created = created[:16]
+			}
+			items = append(items, snapshotToolScanItem{
+				Tool:          strings.ToLower(strings.TrimSpace(rec.GetString("tool"))),
+				Target:        sanitizeText(rec.GetString("target")),
+				Profile:       sanitizeText(rec.GetString("profile")),
+				Status:        strings.ToLower(strings.TrimSpace(rec.GetString("status"))),
+				FindingsCount: rec.GetInt("findings_count"),
+				HighRiskCount: rec.GetInt("high_risk_count"),
+				Summary:       truncateRunes(sanitizeText(rec.GetString("summary")), 240),
+				Created:       created,
+			})
+		}
+		snap.RecentToolScans = items
+	}
+
 	return snap
 }
 
@@ -565,20 +603,48 @@ func criticalityRank(crit string) int {
 
 func registerCejjasAIChatRoutes(e *core.ServeEvent, aiClient *http.Client) {
 	e.Router.GET("/api/cejjas/ai-chat-context", func(re *core.RequestEvent) error {
+		_, _, role, ok := requireActiveUserAuth(e.App, re)
+		if !ok {
+			return nil
+		}
+
 		snap := collectEnvironmentSnapshot(e.App)
 		cfg := resolveAIConfig()
+		provider := cfg.Provider
+		model := cfg.Model
+		effort := cfg.ReasoningEffort
+		if role == roleExecutive {
+			if cfg.Mode == "live" {
+				provider = "cejjas"
+				model = "executive-advisor"
+			} else {
+				provider = "cejjas"
+				model = "local-advisor"
+			}
+			effort = ""
+		}
+
 		return re.JSON(http.StatusOK, map[string]any{
 			"ai_configured":       cfg.Configured,
-			"ai_provider":         cfg.Provider,
-			"ai_model":            cfg.Model,
-			"ai_reasoning_effort": cfg.ReasoningEffort,
+			"ai_provider":         provider,
+			"ai_model":            model,
+			"ai_reasoning_effort": effort,
 			"ai_mode":             cfg.Mode,
+			"user_role":           role,
+			"allowed_chat_modes":  allowedChatModesForRole(role),
+			"default_chat_mode":   defaultChatModeForRole(role),
+			"max_conversations":   maxConversationsPerUser,
 			"context_summary":     snap.Summary,
 		})
 	}).Bind(apis.RequireAuth())
 
 	e.Router.POST("/api/cejjas/ai-chat", func(re *core.RequestEvent) error {
-		body, err := io.ReadAll(io.LimitReader(re.Request.Body, 128*1024))
+		ownerID, ownerEmail, role, ok := requireActiveUserAuth(e.App, re)
+		if !ok {
+			return nil
+		}
+
+		body, err := io.ReadAll(io.LimitReader(re.Request.Body, maxChatPayloadBytes))
 		if err != nil {
 			return re.JSON(http.StatusBadRequest, map[string]any{
 				"error": "failed to read chat payload",
@@ -588,7 +654,7 @@ func registerCejjasAIChatRoutes(e *core.ServeEvent, aiClient *http.Client) {
 		var req AIChatRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			return re.JSON(http.StatusBadRequest, map[string]any{
-				"error": "invalid JSON payload: " + err.Error(),
+				"error": "invalid JSON payload",
 			})
 		}
 
@@ -597,8 +663,40 @@ func registerCejjasAIChatRoutes(e *core.ServeEvent, aiClient *http.Client) {
 		} else {
 			req.Language = "en"
 		}
-		req.ChatMode = normalizeChatMode(req.ChatMode)
+
+		if strings.TrimSpace(req.ChatMode) == "" {
+			req.ChatMode = defaultChatModeForRole(role)
+		} else {
+			req.ChatMode = normalizeChatMode(req.ChatMode)
+		}
+
+		// Server-side RBAC enforcement for chat mode
+		if !isChatModeAllowedForRole(role, req.ChatMode) {
+			recordSecurityAuditEvent(
+				e.App,
+				"chat_mode_denied",
+				"high",
+				ownerID,
+				ownerEmail,
+				role,
+				req.ChatMode,
+				"/api/cejjas/ai-chat",
+				re.RealIP(),
+				fmt.Sprintf("role %q attempted disallowed chat_mode %q", role, req.ChatMode),
+			)
+			msg := "No tienes permisos para acceder al Modo Técnico TI. Tu rol solo permite el Modo Ejecutivo."
+			if req.Language == "en" {
+				msg = "Access denied: your role is restricted to Executive Mode."
+			}
+			return re.JSON(http.StatusForbidden, map[string]any{
+				"error":              msg,
+				"allowed_chat_modes": allowedChatModesForRole(role),
+			})
+		}
+
 		req.Message = sanitizeChatMessageText(req.Message)
+		req.ConversationID = strings.TrimSpace(req.ConversationID)
+		req.ConversationTitle = sanitizeConversationTitle(req.ConversationTitle, maxCustomConversationTitleRunes)
 		req.History = sanitizeChatHistory(req.History)
 
 		if req.Message == "" {
@@ -611,17 +709,110 @@ func registerCejjasAIChatRoutes(e *core.ServeEvent, aiClient *http.Client) {
 			})
 		}
 
+		// Prompt-injection / role-override guardrail (checked BEFORE calling LLM or saving history)
+		if blocked, reason := detectPromptInjection(req.Message, req.ChatMode); blocked {
+			recordSecurityAuditEvent(
+				e.App,
+				"prompt_injection_blocked",
+				"high",
+				ownerID,
+				ownerEmail,
+				role,
+				req.ChatMode,
+				"/api/cejjas/ai-chat",
+				re.RealIP(),
+				fmt.Sprintf("reason=%s msg=%q", reason, truncateRunes(req.Message, 140)),
+			)
+			msg := "Consulta bloqueada por la política de seguridad del asistente IA. Formula una pregunta operativa dentro del alcance de tu rol."
+			if req.Language == "en" {
+				msg = "Request blocked by AI assistant security policy. Please ask an operational question within your role scope."
+			}
+			return re.JSON(http.StatusBadRequest, map[string]any{
+				"error":            msg,
+				"security_blocked": true,
+			})
+		}
+
+		if req.ConversationID != "" && e.App != nil {
+			existingRec, findErr := getOwnedChatConversationRecord(e.App, ownerID, req.ConversationID)
+			if findErr != nil {
+				msg := "La conversación seleccionada no existe o no pertenece a tu usuario."
+				if req.Language == "en" {
+					msg = "The selected conversation was not found."
+				}
+				return re.JSON(http.StatusNotFound, map[string]any{
+					"error": msg,
+				})
+			}
+
+			convMode := normalizeChatMode(existingRec.GetString("chat_mode"))
+			if !isChatModeAllowedForRole(role, convMode) || convMode != req.ChatMode {
+				recordSecurityAuditEvent(
+					e.App,
+					"chat_mode_denied",
+					"high",
+					ownerID,
+					ownerEmail,
+					role,
+					req.ChatMode,
+					"/api/cejjas/ai-chat",
+					re.RealIP(),
+					fmt.Sprintf("conversation %s mode mismatch or disallowed (stored=%s requested=%s role=%s)", req.ConversationID, convMode, req.ChatMode, role),
+				)
+				msg := "No puedes continuar esta conversación en un modo distinto al asignado o fuera de tu rol."
+				if req.Language == "en" {
+					msg = "Cannot continue this conversation in a different or unauthorized mode."
+				}
+				return re.JSON(http.StatusForbidden, map[string]any{
+					"error": msg,
+				})
+			}
+
+			// Prefer authoritative server-stored turns for continuity when continuing a saved conversation
+			if storedHistory := extractHistoryFromStoredTurns(unmarshalConversationTurns(existingRec)); len(storedHistory) > 0 {
+				req.History = storedHistory
+			}
+		} else if e.App != nil && ownerID != "" {
+			if count, countErr := countUserConversations(e.App, ownerID); countErr == nil && count >= maxConversationsPerUser {
+				recordSecurityAuditEvent(
+					e.App,
+					"conversation_quota_exceeded",
+					"low",
+					ownerID,
+					ownerEmail,
+					role,
+					req.ChatMode,
+					"/api/cejjas/ai-chat",
+					re.RealIP(),
+					fmt.Sprintf("user reached max conversations quota (%d/%d)", count, maxConversationsPerUser),
+				)
+				msg := fmt.Sprintf("Alcanzaste el límite de %d conversaciones guardadas. Elimina alguna conversación antigua para crear una nueva.", maxConversationsPerUser)
+				if req.Language == "en" {
+					msg = fmt.Sprintf("You reached the limit of %d saved conversations. Delete an older conversation to start a new one.", maxConversationsPerUser)
+				}
+				return re.JSON(http.StatusTooManyRequests, map[string]any{
+					"error": msg,
+				})
+			}
+		}
+
 		cfg := resolveAIConfig()
-		rateKey := "chat:" + re.RealIP()
-		if re.Auth != nil && re.Auth.Id != "" {
-			rateKey = "chat:" + re.Auth.Id
-		}
-		chatLimit := cfg.RateLimitPerMn * 2
-		if chatLimit < 12 {
-			chatLimit = 12
-		}
+		rateKey := "chat:" + ownerID
+		chatLimit := chatRateLimitForRole(cfg, role)
 		if allowed, retryAfter := aiRateLimiter.Allow(rateKey, chatLimit, aiRateLimitWindow); !allowed {
 			re.Response.Header().Set("Retry-After", strconv.Itoa(retryAfter))
+			recordSecurityAuditEvent(
+				e.App,
+				"rate_limit_exceeded",
+				"low",
+				ownerID,
+				ownerEmail,
+				role,
+				req.ChatMode,
+				"/api/cejjas/ai-chat",
+				re.RealIP(),
+				fmt.Sprintf("limit=%d/min retry_after=%ds", chatLimit, retryAfter),
+			)
 			msg := fmt.Sprintf("Límite de consultas del chat IA alcanzado (%d/min). Intenta de nuevo en %d s.", chatLimit, retryAfter)
 			if req.Language == "en" {
 				msg = fmt.Sprintf("AI chat rate limit reached (%d/min). Retry in %d s.", chatLimit, retryAfter)
@@ -636,17 +827,19 @@ func registerCejjasAIChatRoutes(e *core.ServeEvent, aiClient *http.Client) {
 
 		var res AIChatResponse
 		if !cfg.Configured {
-			notice := "API Key no configurada en el servidor — chat operando con resumen local del entorno."
+			notice := "Motor IA externo no configurado — chat operando con inteligencia local del entorno."
 			if req.Language == "en" {
-				notice = "API key not configured on server — chat running with local environment intelligence."
+				notice = "External AI engine not configured — chat running with local environment intelligence."
 			}
 			res = buildHeuristicChatReply(req, cfg, snapshot, notice)
 		} else {
 			liveRes, callErr := callOpenAICompatibleChat(re.Request.Context(), aiClient, cfg, req, snapshot)
 			if callErr != nil {
-				notice := fmt.Sprintf("No se pudo conectar con %s (%v) — se respondió usando el motor local del entorno.", cfg.Provider, callErr)
+				// Log detailed upstream error strictly server-side; never leak provider URLs or internal errors to client
+				log.Printf("[AI_CHAT] upstream provider=%s model=%s error=%v", cfg.Provider, cfg.Model, callErr)
+				notice := "El motor IA externo no respondió a tiempo — se respondió usando el motor local del entorno."
 				if req.Language == "en" {
-					notice = fmt.Sprintf("Could not reach %s (%v) — replied using local environment engine.", cfg.Provider, callErr)
+					notice = "External AI engine is temporarily unavailable — replied using the local environment engine."
 				}
 				res = buildHeuristicChatReply(req, cfg, snapshot, notice)
 			} else {
@@ -654,12 +847,64 @@ func registerCejjasAIChatRoutes(e *core.ServeEvent, aiClient *http.Client) {
 			}
 		}
 
-		res = applyChatCommandSafetyFilter(res, req.ChatMode, req.Language)
+		var filteredCmds, execRedactions int
+		res, filteredCmds, execRedactions = hardenChatResponse(res, req.ChatMode, role, req.Language)
+		if filteredCmds > 0 {
+			recordSecurityAuditEvent(
+				e.App,
+				"unsafe_command_filtered",
+				"medium",
+				ownerID,
+				ownerEmail,
+				role,
+				req.ChatMode,
+				"/api/cejjas/ai-chat",
+				re.RealIP(),
+				fmt.Sprintf("filtered %d unsafe command(s) or dangerous prose payload(s)", filteredCmds),
+			)
+		}
+		if execRedactions > 0 {
+			recordSecurityAuditEvent(
+				e.App,
+				"executive_leak_redacted",
+				"medium",
+				ownerID,
+				ownerEmail,
+				role,
+				req.ChatMode,
+				"/api/cejjas/ai-chat",
+				re.RealIP(),
+				fmt.Sprintf("redacted %d technical indicator(s) from executive response", execRedactions),
+			)
+		}
+
 		res.ChatMode = req.ChatMode
 		res.ContextSummary = snapshot.Summary
 
+		if e.App != nil && ownerID != "" {
+			if convSummary, userTurnID, assistantTurnID, saveErr := appendTurnsToConversation(
+				e.App,
+				ownerID,
+				ownerEmail,
+				req.ConversationID,
+				req.ConversationTitle,
+				req.ChatMode,
+				req.Language,
+				req.Message,
+				res,
+			); saveErr == nil && convSummary.ID != "" {
+				res.ConversationID = convSummary.ID
+				res.Conversation = &convSummary
+				res.UserTurnID = userTurnID
+				res.AssistantTurnID = assistantTurnID
+			}
+		}
+
 		return re.JSON(http.StatusOK, res)
 	}).Bind(apis.RequireAuth())
+
+	registerCejjasAIChatConversationRoutes(e)
+	registerCejjasSecurityAuditRoutes(e)
 }
 
 func buildChatSystemPrompt(chatMode, lang string) string {
@@ -719,10 +964,21 @@ func callOpenAICompatibleChat(
 	snapshot aiEnvironmentSnapshot,
 ) (AIChatResponse, error) {
 	systemPrompt := buildChatSystemPrompt(req.ChatMode, req.Language)
-	snapBytes, err := json.Marshal(snapshot)
+
+	// True data minimization: Executive mode receives a stripped business projection
+	// with zero internal IPs, hostnames, ports, OS versions, Docker names, or technical root causes.
+	var snapBytes []byte
+	var err error
+	if req.ChatMode == chatModeExecutive {
+		execProj := projectSnapshotForExecutive(snapshot, req.Language)
+		snapBytes, err = json.Marshal(execProj)
+	} else {
+		snapBytes, err = json.Marshal(snapshot)
+	}
 	if err != nil {
 		return AIChatResponse{}, err
 	}
+	safeSnapJSON := escapePromptDelimiters(string(snapBytes))
 
 	messages := make([]map[string]string, 0, len(req.History)+3)
 	messages = append(messages,
@@ -732,19 +988,19 @@ func callOpenAICompatibleChat(
 		},
 		map[string]string{
 			"role":    "system",
-			"content": "<environment_snapshot>\n" + string(snapBytes) + "\n</environment_snapshot>",
+			"content": "<environment_snapshot>\n" + safeSnapJSON + "\n</environment_snapshot>",
 		},
 	)
 
 	for _, h := range req.History {
 		messages = append(messages, map[string]string{
 			"role":    h.Role,
-			"content": h.Content,
+			"content": escapePromptDelimiters(h.Content),
 		})
 	}
 	messages = append(messages, map[string]string{
 		"role":    "user",
-		"content": req.Message,
+		"content": escapePromptDelimiters(req.Message),
 	})
 
 	temp := 0.25
@@ -879,40 +1135,8 @@ func defaultChatFollowUps(chatMode, lang string) []string {
 }
 
 func applyChatCommandSafetyFilter(res AIChatResponse, chatMode, lang string) AIChatResponse {
-	// Executive mode never exposes raw CLI/shell commands
-	if chatMode == chatModeExecutive {
-		res.SuggestedCommands = []string{}
-		res.FilteredCommandsCount = 0
-		return res
-	}
-
-	if len(res.SuggestedCommands) == 0 {
-		res.SuggestedCommands = []string{}
-		return res
-	}
-
-	safe := make([]string, 0, len(res.SuggestedCommands))
-	filtered := 0
-	for _, cmd := range res.SuggestedCommands {
-		clean, blocked := filterUnsafeCommand(cmd)
-		if blocked {
-			filtered++
-			continue
-		}
-		if clean != "" {
-			safe = append(safe, clean)
-		}
-	}
-	res.SuggestedCommands = safe
-	res.FilteredCommandsCount = filtered
-	if filtered > 0 {
-		note := fmt.Sprintf("Filtro de seguridad: se omitieron %d comando(s) potencialmente destructivos.", filtered)
-		if lang == "en" {
-			note = fmt.Sprintf("Safety filter: omitted %d potentially destructive command(s).", filtered)
-		}
-		res.Highlights = append(res.Highlights, note)
-	}
-	return res
+	hardened, _, _ := hardenChatResponse(res, chatMode, roleTechnical, lang)
+	return hardened
 }
 
 func buildHeuristicChatReply(

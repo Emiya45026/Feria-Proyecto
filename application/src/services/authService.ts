@@ -1,5 +1,7 @@
 import { pb } from '@/lib/pocketbase';
 
+export type UserRole = "executive" | "technical" | "admin" | "superadmin";
+
 export interface LoginCredentials {
   email: string;
   password: string;
@@ -10,7 +12,41 @@ export interface AuthUser {
   email: string;
   name?: string;
   avatar?: string;
-  role?: string;  // Added role property
+  role: UserRole;
+  status?: string;
+}
+
+export function normalizeUserRole(raw?: string, isSuperAdmin = false): UserRole {
+  if (isSuperAdmin) return "superadmin";
+  switch ((raw || "").trim().toLowerCase()) {
+    case "superadmin":
+      return "superadmin";
+    case "admin":
+      return "admin";
+    case "technical":
+    case "tech":
+    case "it":
+    case "noc":
+    case "sre":
+    case "operator":
+      return "technical";
+    default:
+      // Fail-closed: regular accounts without an explicit technical/admin role default to executive
+      return "executive";
+  }
+}
+
+export function getAllowedChatModesForRole(role?: string): ("executive" | "technical")[] {
+  const normalized = normalizeUserRole(role);
+  if (normalized === "executive") {
+    return ["executive"];
+  }
+  return ["technical", "executive"];
+}
+
+export function canUseTechnicalFeatures(role?: string): boolean {
+  const normalized = normalizeUserRole(role);
+  return normalized === "technical" || normalized === "admin" || normalized === "superadmin";
 }
 
 export const authService = {
@@ -25,7 +61,8 @@ export const authService = {
           email: authData.record.email,
           name: authData.record.full_name || authData.record.name,
           avatar: authData.record.avatar,
-          role: authData.record.role || "admin"
+          role: normalizeUserRole(authData.record.role, false),
+          status: authData.record.status || "active",
         };
       } catch (error) {
         
@@ -70,7 +107,8 @@ export const authService = {
       email: userData.email, 
       name: userData.full_name || userData.name, 
       avatar: userData.avatar,
-      role: isSuperAdmin ? "superadmin" : (userData.role || "admin")
+      role: normalizeUserRole(userData.role, isSuperAdmin),
+      status: userData.status || "active",
     };
   },
 

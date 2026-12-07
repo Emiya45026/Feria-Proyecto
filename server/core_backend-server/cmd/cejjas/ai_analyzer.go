@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -397,18 +398,41 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 	aiClient := &http.Client{Timeout: 90 * time.Second}
 
 	e.Router.GET("/api/cejjas/ai-status", func(re *core.RequestEvent) error {
+		_, _, role, ok := requireActiveUserAuth(e.App, re)
+		if !ok {
+			return nil
+		}
 		cfg := resolveAIConfig()
+		provider := cfg.Provider
+		model := cfg.Model
+		effort := cfg.ReasoningEffort
+		if role == roleExecutive {
+			if cfg.Mode == "live" {
+				provider = "cejjas"
+				model = "executive-advisor"
+			} else {
+				provider = "cejjas"
+				model = "local-advisor"
+			}
+			effort = ""
+		}
 		return re.JSON(http.StatusOK, map[string]any{
 			"ai_configured":       cfg.Configured,
-			"ai_provider":         cfg.Provider,
-			"ai_model":            cfg.Model,
-			"ai_reasoning_effort": cfg.ReasoningEffort,
+			"ai_provider":         provider,
+			"ai_model":            model,
+			"ai_reasoning_effort": effort,
 			"ai_mode":             cfg.Mode,
-			"rate_limit_per_min":  cfg.RateLimitPerMn,
+			"rate_limit_per_min":  chatRateLimitForRole(cfg, role),
+			"user_role":           role,
+			"allowed_chat_modes":  allowedChatModesForRole(role),
+			"default_chat_mode":   defaultChatModeForRole(role),
 		})
 	}).Bind(apis.RequireAuth())
 
 	e.Router.GET("/api/cejjas/ai-history", func(re *core.RequestEvent) error {
+		if _, _, _, ok := requireTechnicalRoleGuard(e.App, re); !ok {
+			return nil
+		}
 		targetKey := strings.TrimSpace(re.Request.URL.Query().Get("target_key"))
 		limit := 10
 		if rawLimit := strings.TrimSpace(re.Request.URL.Query().Get("limit")); rawLimit != "" {
@@ -423,7 +447,7 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 		items, err := fetchDiagnosisHistory(e.App, targetKey, limit)
 		if err != nil {
 			return re.JSON(http.StatusInternalServerError, map[string]any{
-				"error": "failed to load AI history: " + err.Error(),
+				"error": "failed to load AI history",
 			})
 		}
 		return re.JSON(http.StatusOK, map[string]any{
@@ -433,6 +457,10 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 	}).Bind(apis.RequireAuth())
 
 	e.Router.POST("/api/cejjas/ai-diagnose", func(re *core.RequestEvent) error {
+		ownerID, ownerEmail, _, ok := requireTechnicalRoleGuard(e.App, re)
+		if !ok {
+			return nil
+		}
 		body, err := io.ReadAll(io.LimitReader(re.Request.Body, 128*1024))
 		if err != nil {
 			return re.JSON(http.StatusBadRequest, map[string]any{
@@ -443,7 +471,7 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 		var req AIDiagnoseRequest
 		if err := json.Unmarshal(body, &req); err != nil {
 			return re.JSON(http.StatusBadRequest, map[string]any{
-				"error": "invalid JSON payload: " + err.Error(),
+				"error": "invalid JSON payload",
 			})
 		}
 
@@ -473,14 +501,10 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 		}
 
 		// Per-user sliding-window rate limit on fresh analyses
-		rateKey := re.RealIP()
-		requestedBy := "system"
-		if re.Auth != nil && re.Auth.Id != "" {
-			rateKey = re.Auth.Id
-			requestedBy = re.Auth.Id
-			if email := re.Auth.Email(); email != "" {
-				requestedBy = email
-			}
+		rateKey := ownerID
+		requestedBy := ownerID
+		if ownerEmail != "" {
+			requestedBy = ownerEmail
 		}
 		if allowed, retryAfter := aiRateLimiter.Allow(rateKey, cfg.RateLimitPerMn, aiRateLimitWindow); !allowed {
 			re.Response.Header().Set("Retry-After", strconv.Itoa(retryAfter))
@@ -504,9 +528,10 @@ func registerCejjasAIRoutes(e *core.ServeEvent) {
 		} else {
 			liveRes, callErr := callOpenAICompatibleAI(re.Request.Context(), aiClient, cfg, req)
 			if callErr != nil {
-				fallbackMsg := fmt.Sprintf("No se pudo conectar con %s (%v) — se usó diagnóstico heurístico local.", cfg.Provider, callErr)
+				log.Printf("[AI_DIAGNOSE] upstream provider=%s model=%s error=%v", cfg.Provider, cfg.Model, callErr)
+				fallbackMsg := "El proveedor IA externo no respondió — se usó diagnóstico heurístico local."
 				if req.Language == "en" {
-					fallbackMsg = fmt.Sprintf("Could not reach %s (%v) — fell back to local heuristic diagnosis.", cfg.Provider, callErr)
+					fallbackMsg = "External AI provider is temporarily unavailable — fell back to local heuristic diagnosis."
 				}
 				res = buildHeuristicDiagnosis(req, cfg, fallbackMsg)
 			} else {
@@ -925,7 +950,7 @@ func callOpenAICompatibleAI(
 		return AIDiagnoseResponse{}, err
 	}
 
-	userContent := "<telemetry_data>\n" + string(userPayload) + "\n</telemetry_data>"
+	userContent := "<telemetry_data>\n" + escapePromptDelimiters(string(userPayload)) + "\n</telemetry_data>"
 
 	reqPayload := map[string]any{
 		"model":       cfg.Model,

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   Sheet,
   SheetContent,
@@ -20,9 +21,11 @@ import {
   Lock,
   Network,
   Play,
+  Radar,
   Radio,
   Server as ServerIcon,
   ShieldAlert,
+  ShieldCheck,
   Wrench,
 } from "lucide-react";
 import {
@@ -54,6 +57,9 @@ import { incidentService } from "@/services/incidentService";
 import { pb } from "@/lib/pocketbase";
 import { useToast } from "@/hooks/use-toast";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { authService, canUseTechnicalFeatures } from "@/services/authService";
+import { directToolsService } from "@/services/directToolsService";
+import { useQuery } from "@tanstack/react-query";
 import { AIDiagnosisCard } from "@/components/ai/AIDiagnosisCard";
 
 export interface CloserLookTarget {
@@ -78,8 +84,24 @@ export const CloserLookDrawer: React.FC<CloserLookDrawerProps> = ({
   onIncidentCreated,
 }) => {
   const { toast } = useToast();
+  const navigate = useNavigate();
   const { language } = useLanguage();
   const isEs = language !== "en";
+  const canUseDirectTools = canUseTechnicalFeatures(authService.getCurrentUser()?.role);
+
+  const { data: externalToolsStatus } = useQuery({
+    queryKey: ["direct-tools-status-summary"],
+    queryFn: () => directToolsService.getStatus(),
+    enabled: open && canUseDirectTools,
+    staleTime: 30000,
+    retry: false,
+  });
+
+  const nmapReady = Boolean(externalToolsStatus?.nmap.available);
+  const nucleiReady = Boolean(externalToolsStatus?.nuclei.available);
+  const promReady = Boolean(
+    externalToolsStatus?.prometheus.reachable || externalToolsStatus?.prometheus.blackbox_reachable
+  );
 
   const asset = target?.asset || null;
   const server = target?.server || null;
@@ -669,6 +691,95 @@ export const CloserLookDrawer: React.FC<CloserLookDrawerProps> = ({
                 {probing === "ssl" ? (isEs ? "Inspeccionando..." : "Inspecting...") : isEs ? "Certificado SSL" : "SSL Cert"}
               </Button>
             </div>
+
+            {canUseDirectTools && (
+              <div className="pt-2 border-t border-border/60 flex flex-wrap items-center gap-2">
+                <span className="text-[11px] text-muted-foreground mr-1">
+                  {isEs ? "Módulos externos:" : "External modules:"}
+                </span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={`h-7 text-xs transition-opacity ${
+                    nmapReady ? "" : "opacity-45 hover:opacity-75 border-dashed"
+                  }`}
+                  title={
+                    nmapReady
+                      ? "Nmap"
+                      : isEs
+                      ? "Nmap no instalado en el servidor"
+                      : "Nmap not installed on server"
+                  }
+                  onClick={() => {
+                    const params = new URLSearchParams({
+                      tool: "nmap",
+                      target: probeHost.trim(),
+                      url: probeUrl.trim(),
+                      label: displayName,
+                    });
+                    onOpenChange(false);
+                    navigate(`/tools?${params.toString()}`);
+                  }}
+                >
+                  <Radar className="h-3.5 w-3.5 mr-1 text-[hsl(var(--clay))]" />
+                  Nmap
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={`h-7 text-xs transition-opacity ${
+                    nucleiReady ? "" : "opacity-45 hover:opacity-75 border-dashed"
+                  }`}
+                  title={
+                    nucleiReady
+                      ? "Nuclei"
+                      : isEs
+                      ? "Nuclei no instalado en el servidor"
+                      : "Nuclei not installed on server"
+                  }
+                  onClick={() => {
+                    const params = new URLSearchParams({
+                      tool: "nuclei",
+                      target: probeHost.trim(),
+                      url: probeUrl.trim(),
+                      label: displayName,
+                    });
+                    onOpenChange(false);
+                    navigate(`/tools?${params.toString()}`);
+                  }}
+                >
+                  <ShieldCheck className="h-3.5 w-3.5 mr-1 text-[hsl(var(--clay))]" />
+                  Nuclei
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className={`h-7 text-xs transition-opacity ${
+                    promReady ? "" : "opacity-45 hover:opacity-75 border-dashed"
+                  }`}
+                  title={
+                    promReady
+                      ? "Prometheus / Blackbox"
+                      : isEs
+                      ? "Prometheus / Blackbox sin conexión"
+                      : "Prometheus / Blackbox offline"
+                  }
+                  onClick={() => {
+                    const params = new URLSearchParams({
+                      tool: "prometheus",
+                      target: probeHost.trim(),
+                      url: probeUrl.trim(),
+                      label: displayName,
+                    });
+                    onOpenChange(false);
+                    navigate(`/tools?${params.toString()}`);
+                  }}
+                >
+                  <Activity className="h-3.5 w-3.5 mr-1 text-[hsl(var(--clay))]" />
+                  Prometheus / Blackbox
+                </Button>
+              </div>
+            )}
 
             {probeResult && (
               <div

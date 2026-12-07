@@ -27,6 +27,7 @@ import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import ServerDetail from './pages/ServerDetail';
 import AssetsCommandCenter from './pages/AssetsCommandCenter';
 import DownLowAnalyzer from './pages/DownLowAnalyzer';
+import SecurityTools from './pages/SecurityTools';
 import Reports from './pages/Reports';
 
 function App() {
@@ -56,6 +57,7 @@ function App() {
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                   <Route path="/assets" element={<ProtectedRoute><AssetsCommandCenter /></ProtectedRoute>} />
                   <Route path="/analyzer" element={<ProtectedRoute><DownLowAnalyzer /></ProtectedRoute>} />
+                  <Route path="/tools" element={<ProtectedRoute><SecurityTools /></ProtectedRoute>} />
                   <Route path="/instance-monitoring" element={<ProtectedRoute><InstanceMonitoring /></ProtectedRoute>} />
                   <Route path="/server-detail/:serverId" element={<ProtectedRoute><ServerDetail /></ProtectedRoute>} />
                   <Route path="/container-monitoring" element={<ProtectedRoute><ContainerMonitoring /></ProtectedRoute>} />

@@ -1,4 +1,5 @@
 import { pb, getCurrentEndpoint } from "@/lib/pocketbase";
+import type { UserRole } from "@/services/authService";
 
 export interface AIMetricsSnapshot {
   cpu_pct: number;
@@ -94,6 +95,9 @@ export interface AIStatusResponse {
   ai_reasoning_effort?: string;
   ai_mode: "live" | "fallback";
   rate_limit_per_min?: number;
+  user_role?: UserRole;
+  allowed_chat_modes?: AIChatMode[];
+  default_chat_mode?: AIChatMode;
 }
 
 export type AIChatMode = "executive" | "technical";
@@ -108,6 +112,34 @@ export interface AIChatRequest {
   chat_mode: AIChatMode;
   message: string;
   history?: AIChatHistoryItem[];
+  conversation_id?: string;
+  conversation_title?: string;
+}
+
+export interface AIChatStoredTurn {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  timestamp: string;
+  chat_mode: AIChatMode;
+  response?: AIChatResponse;
+  error?: string;
+}
+
+export interface AIChatConversationSummary {
+  id: string;
+  title: string;
+  chat_mode: AIChatMode;
+  language: string;
+  preview: string;
+  message_count: number;
+  last_message_at: string;
+  created: string;
+  updated: string;
+}
+
+export interface AIChatConversationDetail extends AIChatConversationSummary {
+  messages: AIChatStoredTurn[];
 }
 
 export interface AIChatContextSummary {
@@ -138,7 +170,25 @@ export interface AIChatContextResponse {
   ai_model: string;
   ai_reasoning_effort?: string;
   ai_mode: "live" | "fallback";
+  user_role?: UserRole;
+  allowed_chat_modes?: AIChatMode[];
+  default_chat_mode?: AIChatMode;
+  max_conversations?: number;
   context_summary: AIChatContextSummary;
+}
+
+export interface AISecurityAuditItem {
+  id: string;
+  event_type: string;
+  severity: "info" | "low" | "medium" | "high";
+  actor_id: string;
+  actor_email: string;
+  actor_role: string;
+  chat_mode: string;
+  endpoint: string;
+  ip_address: string;
+  details: string;
+  created: string;
 }
 
 export interface AIChatResponse {
@@ -158,6 +208,10 @@ export interface AIChatResponse {
   context_summary: AIChatContextSummary;
   filtered_commands_count?: number;
   fallback_notice?: string;
+  conversation_id?: string;
+  conversation?: AIChatConversationSummary;
+  user_turn_id?: string;
+  assistant_turn_id?: string;
 }
 
 function buildAuthHeaders(): Record<string, string> {
@@ -237,5 +291,114 @@ export const aiService = {
       throw new Error(data?.error || `AI chat failed with HTTP ${res.status}`);
     }
     return data as AIChatResponse;
+  },
+
+  async listConversations(params?: {
+    mode?: AIChatMode;
+    q?: string;
+    limit?: number;
+  }): Promise<AIChatConversationSummary[]> {
+    const endpoint = getCurrentEndpoint();
+    const qs = new URLSearchParams();
+    if (params?.mode) qs.set("mode", params.mode);
+    if (params?.q?.trim()) qs.set("q", params.q.trim());
+    if (params?.limit) qs.set("limit", String(params.limit));
+    const suffix = qs.toString() ? `?${qs.toString()}` : "";
+
+    const res = await fetch(`${endpoint}/api/cejjas/ai-chat/conversations${suffix}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to load conversations (HTTP ${res.status})`);
+    }
+    const data = await res.json();
+    return Array.isArray(data?.items) ? (data.items as AIChatConversationSummary[]) : [];
+  },
+
+  async getConversation(id: string): Promise<AIChatConversationDetail> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(
+      `${endpoint}/api/cejjas/ai-chat/conversations/${encodeURIComponent(id)}`,
+      {
+        headers: buildAuthHeaders(),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || `Failed to load conversation (HTTP ${res.status})`);
+    }
+    return data as AIChatConversationDetail;
+  },
+
+  async createConversation(payload?: {
+    title?: string;
+    chat_mode?: AIChatMode;
+    language?: "es" | "en";
+  }): Promise<AIChatConversationDetail> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(`${endpoint}/api/cejjas/ai-chat/conversations`, {
+      method: "POST",
+      headers: buildAuthHeaders(),
+      body: JSON.stringify(payload || {}),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || `Failed to create conversation (HTTP ${res.status})`);
+    }
+    return data as AIChatConversationDetail;
+  },
+
+  async renameConversation(id: string, title: string): Promise<AIChatConversationSummary> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(
+      `${endpoint}/api/cejjas/ai-chat/conversations/${encodeURIComponent(id)}`,
+      {
+        method: "PATCH",
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ title }),
+      }
+    );
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || `Failed to rename conversation (HTTP ${res.status})`);
+    }
+    return data as AIChatConversationSummary;
+  },
+
+  async deleteConversation(id: string): Promise<void> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(
+      `${endpoint}/api/cejjas/ai-chat/conversations/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: buildAuthHeaders(),
+      }
+    );
+    if (!res.ok) {
+      let msg = `Failed to delete conversation (HTTP ${res.status})`;
+      try {
+        const data = await res.json();
+        if (data?.error) msg = data.error;
+      } catch {
+        // ignore JSON parse failure
+      }
+      throw new Error(msg);
+    }
+  },
+
+  async getSecurityAudit(limit = 50, eventType?: string): Promise<AISecurityAuditItem[]> {
+    const endpoint = getCurrentEndpoint();
+    const qs = new URLSearchParams();
+    qs.set("limit", String(limit));
+    if (eventType?.trim()) qs.set("event_type", eventType.trim());
+
+    const res = await fetch(`${endpoint}/api/cejjas/ai-security-audit?${qs.toString()}`, {
+      headers: buildAuthHeaders(),
+    });
+    if (!res.ok) {
+      throw new Error(`Failed to load security audit (HTTP ${res.status})`);
+    }
+    const data = await res.json();
+    return Array.isArray(data?.items) ? (data.items as AISecurityAuditItem[]) : [];
   },
 };

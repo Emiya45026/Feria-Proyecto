@@ -1,5 +1,5 @@
 
-import { Globe, Boxes, Layers, Calendar, BarChart2, LineChart, MapPin, Settings, User, Bell, Database, Info, BookOpen, Cpu, Activity } from "lucide-react";
+import { Globe, Boxes, Layers, Calendar, BarChart2, LineChart, MapPin, Settings, User, Bell, Database, Info, BookOpen, Cpu, Activity, Radar } from "lucide-react";
 
 export const mainMenuItems = [
   {
@@ -25,6 +25,15 @@ export const mainMenuItems = [
     translationKey: 'downLowAnalyzer',
     color: 'text-amber-400',
     hasNavigation: true
+  },
+  {
+    id: 'direct-tools',
+    path: '/tools',
+    icon: Radar,
+    translationKey: 'directTools',
+    color: 'text-emerald-400',
+    hasNavigation: true,
+    technicalOnly: true
   },
   {
     id: 'instance-monitoring',

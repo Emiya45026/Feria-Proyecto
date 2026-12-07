@@ -4,6 +4,7 @@ export const menuTranslations: MenuTranslations = {
   uptimeMonitoring: "Monitoreo de Servicios",
   assetsCommand: "Activos y Equipos",
   downLowAnalyzer: "Analizador Caídas/Bajo",
+  directTools: "Módulos y Herramientas Externas",
   instanceMonitoring: "Servidores e Instancias",
   sslDomain: "SSL y Dominios",
   scheduleIncident: "Agenda e Incidentes",

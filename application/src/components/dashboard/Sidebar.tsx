@@ -10,12 +10,16 @@ export const Sidebar = () => {
 
   return (
     <>
-      {isMobileOpen && (
-        <div
-          className="fixed inset-0 bg-black/45 z-40 lg:hidden transition-opacity duration-150"
-          onClick={toggleMobileMenu}
-        />
-      )}
+      <div
+        aria-hidden={!isMobileOpen}
+        className={cn(
+          "fixed inset-0 bg-black/45 backdrop-blur-[1.5px] z-40 lg:hidden transition-opacity duration-200 ease-out-expo",
+          isMobileOpen
+            ? "opacity-100 pointer-events-auto"
+            : "opacity-0 pointer-events-none"
+        )}
+        onClick={toggleMobileMenu}
+      />
 
       <aside
         className={cn(

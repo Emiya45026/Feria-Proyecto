@@ -51,6 +51,20 @@ func (p *PingOperation) Execute(host string, count int) (*types.OperationResult,
 	return nil, fmt.Errorf("both system ping and raw ICMP failed: system_err=%v, raw_err=%v", err, rawErr)
 }
 
+var (
+	// Matches RTT tokens across English, Spanish, Portuguese, French, German, Italian, Dutch, Polish, etc.
+	// Explicitly supports Windows Spanish "tiempo<1m" (missing trailing "s") as well as "time=14.2 ms", "tiempo=14ms", "time<1ms".
+	rePingLineRTT = regexp.MustCompile(`(?i)\b(?:time|tiempo|tempo|temps|zeit|durata|tijd|czas)\s*([<=])\s*([\d.,]+)\s*ms?\b`)
+	rePingLoss    = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)?)%\s*(?:packet\s+loss|loss|perdidos|paquetes\s+perdidos|perdus|verlust|persi)`)
+	reUnixRTT     = regexp.MustCompile(`(?i)(?:rtt|round-trip)\s+min/avg/max/(?:mdev|stddev)\s*=\s*([\d.,]+)/([\d.,]+)/([\d.,]+)/([\d.,]+)\s*ms`)
+	reReplyTTL    = regexp.MustCompile(`(?i)\bttl\s*=\s*\d+\b`)
+)
+
+func parseLocaleFloat(raw string) (float64, error) {
+	normalized := strings.ReplaceAll(strings.TrimSpace(raw), ",", ".")
+	return strconv.ParseFloat(normalized, 64)
+}
+
 func (p *PingOperation) executeSystemPing(host string, count int) (*types.OperationResult, error) {
 	result := &types.OperationResult{
 		Type:        types.OperationPing,
@@ -77,15 +91,18 @@ func (p *PingOperation) executeSystemPing(host string, count int) (*types.Operat
 	case "linux":
 		// Linux ping: -c count -W timeout_in_seconds
 		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds), host)
+		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	case "darwin":
 		// macOS ping: -c count -W timeout_in_milliseconds
 		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds*1000), host)
+		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	case "windows":
 		// Windows ping: -n count -w timeout_in_milliseconds
 		cmd = exec.Command("ping", "-n", fmt.Sprintf("%d", count), "-w", fmt.Sprintf("%d", timeoutSeconds*1000), host)
 	default:
 		// Default to Linux-style
 		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds), host)
+		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	}
 
 	// Set command timeout slightly longer than ping timeout
@@ -95,7 +112,7 @@ func (p *PingOperation) executeSystemPing(host string, count int) (*types.Operat
 	var cmdErr error
 
 	go func() {
-		output, cmdErr = cmd.Output()
+		output, cmdErr = cmd.CombinedOutput()
 		done <- cmdErr
 	}()
 
@@ -104,13 +121,21 @@ func (p *PingOperation) executeSystemPing(host string, count int) (*types.Operat
 		result.EndTime = time.Now()
 		
 		if err != nil {
-			// Even if command fails, try to parse partial output
+			// Even if command fails (e.g., partial packet loss returns exit code 1), parse output
 			result.PacketLoss = 100.0
 			if len(output) > 0 {
 				p.parseSystemPingOutput(result, string(output), count)
 			}
+			if result.Success {
+				result.Details = p.createDetailedSuccessMessage(result, host, resolvedIP)
+				return result, nil
+			}
 			// Set detailed error information
-			result.Error = p.createDetailedErrorMessage(err.Error(), host, resolvedIP)
+			errDetail := err.Error()
+			if len(output) > 0 {
+				errDetail = strings.TrimSpace(string(output))
+			}
+			result.Error = p.createDetailedErrorMessage(errDetail, host, resolvedIP)
 			return result, nil // Don't return error, return result with failure info
 		}
 		
@@ -180,15 +205,15 @@ func (p *PingOperation) createDetailedErrorMessage(errorMsg, host, resolvedIP st
 	
 	errorLower := strings.ToLower(errorMsg)
 	
-	if strings.Contains(errorLower, "timeout") {
+	if strings.Contains(errorLower, "timeout") || strings.Contains(errorLower, "timed out") || strings.Contains(errorLower, "tiempo de espera agotado") {
 		details.WriteString("⏱️ PING TIMEOUT - Host did not respond within timeout period")
-	} else if strings.Contains(errorLower, "unreachable") {
+	} else if strings.Contains(errorLower, "unreachable") || strings.Contains(errorLower, "inaccesible") {
 		details.WriteString("🚫 HOST UNREACHABLE - Network path to host is blocked")
-	} else if strings.Contains(errorLower, "no route") {
+	} else if strings.Contains(errorLower, "no route") || strings.Contains(errorLower, "sin ruta") {
 		details.WriteString("🛤️ NO ROUTE - No network route to destination")
-	} else if strings.Contains(errorLower, "name resolution") || strings.Contains(errorLower, "unknown host") {
+	} else if strings.Contains(errorLower, "name resolution") || strings.Contains(errorLower, "unknown host") || strings.Contains(errorLower, "could not find host") || strings.Contains(errorLower, "no pudo encontrar el host") {
 		details.WriteString("🔍 DNS RESOLUTION FAILED - Unable to resolve hostname")
-	} else if strings.Contains(errorLower, "permission denied") {
+	} else if strings.Contains(errorLower, "permission denied") || strings.Contains(errorLower, "permiso denegado") {
 		details.WriteString("🔐 PERMISSION DENIED - Insufficient privileges for ICMP")
 	} else {
 		details.WriteString("❌ PING FAILED - Connection error")
@@ -240,41 +265,53 @@ func (p *PingOperation) getShortErrorMessage(errorMessage string) string {
 }
 
 func (p *PingOperation) parseSystemPingOutput(result *types.OperationResult, output string, expectedCount int) {
-	// Extract packet loss
-	lossRegex := regexp.MustCompile(`(\d+(?:\.\d+)?)%.*packet.*loss`)
-	if matches := lossRegex.FindStringSubmatch(output); len(matches) > 1 {
-		if loss, err := strconv.ParseFloat(matches[1], 64); err == nil {
+	// Extract packet loss from localized summary when available
+	if matches := rePingLoss.FindStringSubmatch(output); len(matches) > 1 {
+		if loss, err := parseLocaleFloat(matches[1]); err == nil {
 			result.PacketLoss = loss
 		}
 	}
 
-	// Extract timing information (Linux/macOS format)
-	timingRegex := regexp.MustCompile(`rtt min/avg/max/(?:mdev|stddev) = ([\d.]+)/([\d.]+)/([\d.]+)/([\d.]+) ms`)
-	if matches := timingRegex.FindStringSubmatch(output); len(matches) > 4 {
-		if min, err := strconv.ParseFloat(matches[1], 64); err == nil {
+	// Extract summary timing information (Linux/macOS format)
+	if matches := reUnixRTT.FindStringSubmatch(output); len(matches) > 4 {
+		if min, err := parseLocaleFloat(matches[1]); err == nil {
 			result.MinRTT = time.Duration(min * float64(time.Millisecond))
 		}
-		if avg, err := strconv.ParseFloat(matches[2], 64); err == nil {
+		if avg, err := parseLocaleFloat(matches[2]); err == nil {
 			result.AvgRTT = time.Duration(avg * float64(time.Millisecond))
 			result.ResponseTime = result.AvgRTT
 		}
-		if max, err := strconv.ParseFloat(matches[3], 64); err == nil {
+		if max, err := parseLocaleFloat(matches[3]); err == nil {
 			result.MaxRTT = time.Duration(max * float64(time.Millisecond))
 		}
 	}
 
-	// Extract individual ping times and count successful pings
-	timeRegex := regexp.MustCompile(`time[<=]([\d.]+) ?ms`)
-	timeMatches := timeRegex.FindAllStringSubmatch(output, -1)
-	result.PacketsRecv = len(timeMatches)
-	
-	for _, match := range timeMatches {
-		if len(match) > 1 {
-			if t, err := strconv.ParseFloat(match[1], 64); err == nil {
+	// Extract individual ping reply times line-by-line (locale-agnostic: EN, ES, PT, FR, DE, IT...)
+	// Parsing line-by-line avoids miscounting summary lines and rejects "Destination host unreachable"
+	// / "Host de destino inaccesible" messages that contain no RTT or TTL.
+	lines := strings.Split(strings.ReplaceAll(output, "\r\n", "\n"), "\n")
+	ttlFallbackCount := 0
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		lower := strings.ToLower(trimmed)
+		if strings.Contains(lower, "unreachable") || strings.Contains(lower, "inaccesible") || strings.Contains(lower, "timed out") || strings.Contains(lower, "tiempo de espera agotado") {
+			continue
+		}
+
+		if match := rePingLineRTT.FindStringSubmatch(trimmed); len(match) > 2 {
+			op := match[1]
+			if t, err := parseLocaleFloat(match[2]); err == nil {
+				// Windows prints "time<1ms" or "tiempo<1m" for sub-millisecond replies
+				if op == "<" && t <= 1 {
+					t = 0.5
+				}
 				rtt := time.Duration(t * float64(time.Millisecond))
 				result.RTTs = append(result.RTTs, rtt)
-				
-				// Update min/max if not set by summary stats
+				result.PacketsRecv++
+
 				if result.MinRTT == 0 || rtt < result.MinRTT {
 					result.MinRTT = rtt
 				}
@@ -282,7 +319,21 @@ func (p *PingOperation) parseSystemPingOutput(result *types.OperationResult, out
 					result.MaxRTT = rtt
 				}
 			}
+			continue
 		}
+
+		// Secondary locale-independent fallback: any ICMP echo reply line containing "TTL=<num>"
+		if reReplyTTL.MatchString(trimmed) {
+			ttlFallbackCount++
+		}
+	}
+
+	if result.PacketsRecv == 0 && ttlFallbackCount > 0 {
+		result.PacketsRecv = ttlFallbackCount
+	}
+
+	if expectedCount > 0 && result.PacketsRecv > expectedCount {
+		result.PacketsRecv = expectedCount
 	}
 
 	// Calculate average RTT if not set by summary stats
@@ -295,56 +346,16 @@ func (p *PingOperation) parseSystemPingOutput(result *types.OperationResult, out
 		result.ResponseTime = result.AvgRTT
 	}
 
-	// Recalculate packet loss if we have individual pings
+	// Recalculate packet loss based on received replies
 	if expectedCount > 0 {
 		result.PacketLoss = float64(expectedCount-result.PacketsRecv) / float64(expectedCount) * 100
+		if result.PacketLoss < 0 {
+			result.PacketLoss = 0
+		}
 	}
 
-	// Mark as successful if we got any responses
 	if result.PacketsRecv > 0 {
 		result.Success = true
-	}
-
-	// Handle Windows output format if Linux/macOS parsing didn't work
-	if result.PacketsRecv == 0 && strings.Contains(strings.ToLower(output), "reply from") {
-		p.parseWindowsPingOutput(result, output, expectedCount)
-	}
-}
-
-func (p *PingOperation) parseWindowsPingOutput(result *types.OperationResult, output string, expectedCount int) {
-	// Windows: "Reply from 1.1.1.1: bytes=32 time=14ms TTL=56"
-	timeRegex := regexp.MustCompile(`time[<=]([\d.]+)ms`)
-	timeMatches := timeRegex.FindAllStringSubmatch(output, -1)
-	result.PacketsRecv = len(timeMatches)
-	
-	for _, match := range timeMatches {
-		if len(match) > 1 {
-			if t, err := strconv.ParseFloat(match[1], 64); err == nil {
-				rtt := time.Duration(t * float64(time.Millisecond))
-				result.RTTs = append(result.RTTs, rtt)
-				
-				if result.MinRTT == 0 || rtt < result.MinRTT {
-					result.MinRTT = rtt
-				}
-				if result.MaxRTT == 0 || rtt > result.MaxRTT {
-					result.MaxRTT = rtt
-				}
-			}
-		}
-	}
-
-	if len(result.RTTs) > 0 {
-		var total time.Duration
-		for _, rtt := range result.RTTs {
-			total += rtt
-		}
-		result.AvgRTT = total / time.Duration(len(result.RTTs))
-		result.ResponseTime = result.AvgRTT
-		result.Success = true
-	}
-
-	if expectedCount > 0 {
-		result.PacketLoss = float64(expectedCount-result.PacketsRecv) / float64(expectedCount) * 100
 	}
 }
 

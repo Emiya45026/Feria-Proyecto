@@ -1,25 +1,32 @@
 services:
   cejjas-monitor:
     build:
-      context: ./server/core_backend-server
+      context: .
       dockerfile: Dockerfile
+      args:
+        INCLUDE_NUCLEI: ${CEJJAS_DOCKER_NUCLEI:-false}
     image: cejjas-monitor/cejjas-monitor:latest
     container_name: cejjas-monitor
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
-      - "8090:8090"
+      - "${CEJJAS_PORT:-8090}:8090"
     environment:
       - PB_PUBLIC_DIR=/app/pb_public
       - CEJJAS_ENGINE_URL=http://cejjas-engine:8091
+      - CEJJAS_ADMIN_EMAIL=${CEJJAS_ADMIN_EMAIL:-admin@admin.com}
+      - CEJJAS_ADMIN_PASSWORD=${CEJJAS_ADMIN_PASSWORD:-admin}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
       - AI_API_KEY=${AI_API_KEY:-}
       - AI_BASE_URL=${AI_BASE_URL:-https://api.deepseek.com}
       - AI_MODEL=${AI_MODEL:-deepseek-chat}
       - AI_REASONING_EFFORT=${AI_REASONING_EFFORT:-}
       - AI_RATE_LIMIT_PER_MIN=${AI_RATE_LIMIT_PER_MIN:-10}
+      - PROMETHEUS_URL=${PROMETHEUS_URL:-http://host.docker.internal:9090}
+      - BLACKBOX_EXPORTER_URL=${BLACKBOX_EXPORTER_URL:-http://host.docker.internal:9115}
     volumes:
       - pb_data:/mnt/pb_data
-      - ./application/dist:/app/pb_public:ro
     ulimits:
       nofile:
         soft: 4096
@@ -40,7 +47,8 @@ services:
       - POCKETBASE_URL=http://cejjas-monitor:8090
       - ENABLE_LOGGING=true
     depends_on:
-      - cejjas-monitor
+      cejjas-monitor:
+        condition: service_healthy
 
 volumes:
   pb_data:

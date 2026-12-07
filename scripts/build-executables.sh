@@ -60,23 +60,43 @@ cat > "$APP_BUNDLE/Contents/Info.plist" << 'EOF'
 </plist>
 EOF
 
-echo "==> 5/5 Cross-compiling Windows x64 portable package (dist/windows-amd64)..."
+echo "==> 5/6 Cross-compiling Windows x64 portable package (dist/windows-amd64)..."
 WIN_DIR="$DIST_DIR/windows-amd64"
 rm -rf "$WIN_DIR"
 mkdir -p "$WIN_DIR/pb_public"
 cp -R "$DIST_DIR/pb_public/." "$WIN_DIR/pb_public/"
 
 cd "$ROOT_DIR/server/core_backend-server"
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o "$WIN_DIR/cejjas-backend.exe" ./cmd/cejjas
+GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$WIN_DIR/cejjas-backend.exe" ./cmd/cejjas
 
 cd "$ROOT_DIR/server/service-operation"
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o "$WIN_DIR/cejjas-engine.exe" .
+GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$WIN_DIR/cejjas-engine.exe" .
 
 cd "$ROOT_DIR/launcher"
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -o "$WIN_DIR/cejjas-monitor.exe" .
+GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$WIN_DIR/cejjas-monitor.exe" .
+
+echo "==> 6/6 Cross-compiling Linux portable packages (dist/linux-amd64 & dist/linux-arm64)..."
+for ARCH in amd64 arm64; do
+  LIN_DIR="$DIST_DIR/linux-$ARCH"
+  rm -rf "$LIN_DIR"
+  mkdir -p "$LIN_DIR/pb_public"
+  cp -R "$DIST_DIR/pb_public/." "$LIN_DIR/pb_public/"
+
+  cd "$ROOT_DIR/server/core_backend-server"
+  GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w" -o "$LIN_DIR/cejjas-backend" ./cmd/cejjas
+
+  cd "$ROOT_DIR/server/service-operation"
+  GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w" -o "$LIN_DIR/cejjas-engine" .
+
+  cd "$ROOT_DIR/launcher"
+  GOTOOLCHAIN=auto CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" go build -trimpath -ldflags="-s -w" -o "$LIN_DIR/cejjas-monitor" .
+  chmod +x "$LIN_DIR/cejjas-monitor" "$LIN_DIR/cejjas-backend" "$LIN_DIR/cejjas-engine"
+done
 
 echo ""
 echo "Build complete!"
 echo "  - macOS CLI launcher : $DIST_DIR/cejjas-monitor"
 echo "  - macOS App Bundle   : $APP_BUNDLE"
 echo "  - Windows x64 Folder : $WIN_DIR/cejjas-monitor.exe"
+echo "  - Linux x64 Folder   : $DIST_DIR/linux-amd64/cejjas-monitor"
+echo "  - Linux ARM64 Folder : $DIST_DIR/linux-arm64/cejjas-monitor"

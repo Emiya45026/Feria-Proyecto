@@ -1,9 +1,11 @@
 
 import * as z from "zod";
 
-// Define the available roles
+// Define the available RBAC roles (matching server-side chat & endpoint access policy)
 export const userRoles = [
-  { label: "Admin", value: "admin" },
+  { label: "Ejecutivo — Solo Chat Ejecutivo", value: "executive" },
+  { label: "Técnico TI — Chat Técnico TI + Ejecutivo", value: "technical" },
+  { label: "Administrador — Acceso Total + Auditoría", value: "admin" },
   { label: "Super Admin", value: "superadmin" }
 ];
 

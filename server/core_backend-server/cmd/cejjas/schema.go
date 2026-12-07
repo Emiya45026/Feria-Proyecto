@@ -26,8 +26,8 @@ func ensureSchemaAndAdmin(app core.App) error {
 	if err := ensureSuperuserCustomFields(app); err != nil {
 		return fmt.Errorf("superuser fields init: %w", err)
 	}
-	if err := ensureUsersPasswordPolicy(app); err != nil {
-		return fmt.Errorf("users password policy init: %w", err)
+	if err := ensureUsersSecuritySchema(app); err != nil {
+		return fmt.Errorf("users security schema init: %w", err)
 	}
 	if err := ensureAlertMatrixFields(app); err != nil {
 		return fmt.Errorf("alert config upgrade: %w", err)
@@ -37,6 +37,15 @@ func ensureSchemaAndAdmin(app core.App) error {
 	}
 	if err := ensureAIDiagnosesCollection(app); err != nil {
 		return fmt.Errorf("ai_diagnoses init: %w", err)
+	}
+	if err := ensureAIChatConversationsCollection(app); err != nil {
+		return fmt.Errorf("ai_chat_conversations init: %w", err)
+	}
+	if err := ensureAISecurityAuditCollection(app); err != nil {
+		return fmt.Errorf("ai_security_audit init: %w", err)
+	}
+	if err := ensureDirectToolRunsCollection(app); err != nil {
+		return fmt.Errorf("direct_tool_runs init: %w", err)
 	}
 	if err := ensureDefaultSettings(app); err != nil {
 		return fmt.Errorf("default settings init: %w", err)
@@ -125,7 +134,17 @@ func ensureSuperuserCustomFields(app core.App) error {
 	return app.Save(col)
 }
 
-func ensureUsersPasswordPolicy(app core.App) error {
+func rulePtrEqual(a, b *string) bool {
+	if a == nil && b == nil {
+		return true
+	}
+	if a == nil || b == nil {
+		return false
+	}
+	return *a == *b
+}
+
+func ensureUsersSecuritySchema(app core.App) error {
 	col, err := app.FindCollectionByNameOrId("users")
 	if err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
@@ -133,11 +152,92 @@ func ensureUsersPasswordPolicy(app core.App) error {
 		}
 		return err
 	}
+
+	changed := false
+
+	// Role field for strict RBAC across chat modes & technical endpoints
+	if existingRole, ok := col.Fields.GetByName("role").(*core.SelectField); ok && existingRole != nil {
+		for _, v := range []string{roleExecutive, roleTechnical, roleAdmin} {
+			if !slices.Contains(existingRole.Values, v) {
+				existingRole.Values = append(existingRole.Values, v)
+				changed = true
+			}
+		}
+		if existingRole.MaxSelect != 1 {
+			existingRole.MaxSelect = 1
+			changed = true
+		}
+	} else if col.Fields.GetByName("role") == nil {
+		col.Fields.Add(&core.SelectField{
+			Name:      "role",
+			Values:    []string{roleExecutive, roleTechnical, roleAdmin},
+			MaxSelect: 1,
+		})
+		changed = true
+	}
+
+	// Account active/inactive status field enforced on auth & API middleware
+	if existingStatus, ok := col.Fields.GetByName("status").(*core.SelectField); ok && existingStatus != nil {
+		for _, v := range []string{"active", "inactive"} {
+			if !slices.Contains(existingStatus.Values, v) {
+				existingStatus.Values = append(existingStatus.Values, v)
+				changed = true
+			}
+		}
+		if existingStatus.MaxSelect != 1 {
+			existingStatus.MaxSelect = 1
+			changed = true
+		}
+	} else if col.Fields.GetByName("status") == nil {
+		col.Fields.Add(&core.SelectField{
+			Name:      "status",
+			Values:    []string{"active", "inactive"},
+			MaxSelect: 1,
+		})
+		changed = true
+	}
+
 	if pf, ok := col.Fields.GetByName("password").(*core.PasswordField); ok && pf.Min > 4 {
 		pf.Min = 4
-		return app.Save(col)
+		changed = true
 	}
-	return nil
+
+	// Hardened API rules:
+	// - Close unauthenticated self-registration (CreateRule = nil -> superusers only)
+	// - Prevent self-escalation of role or status on UpdateRule
+	// - Only active admins (or superusers) can list/update/delete other users
+	adminExpr := `(@request.auth.id != "" && @request.auth.role = "admin" && @request.auth.status != "inactive")`
+	wantList := types.Pointer(`id = @request.auth.id || ` + adminExpr)
+	wantView := types.Pointer(`id = @request.auth.id || ` + adminExpr)
+	var wantCreate *string = nil
+	wantUpdate := types.Pointer(`(id = @request.auth.id && @request.auth.status != "inactive" && @request.body.role:isset = false && @request.body.status:isset = false) || ` + adminExpr)
+	wantDelete := types.Pointer(adminExpr)
+
+	if !rulePtrEqual(col.ListRule, wantList) {
+		col.ListRule = wantList
+		changed = true
+	}
+	if !rulePtrEqual(col.ViewRule, wantView) {
+		col.ViewRule = wantView
+		changed = true
+	}
+	if !rulePtrEqual(col.CreateRule, wantCreate) {
+		col.CreateRule = wantCreate
+		changed = true
+	}
+	if !rulePtrEqual(col.UpdateRule, wantUpdate) {
+		col.UpdateRule = wantUpdate
+		changed = true
+	}
+	if !rulePtrEqual(col.DeleteRule, wantDelete) {
+		col.DeleteRule = wantDelete
+		changed = true
+	}
+
+	if !changed {
+		return nil
+	}
+	return app.Save(col)
 }
 
 func ensureDefaultSettings(app core.App) error {
@@ -284,6 +384,130 @@ func ensureAIDiagnosesCollection(app core.App) error {
 		&core.TextField{Name: "requested_by", Max: 120},
 		&core.AutodateField{Name: "created", OnCreate: true},
 	)
+
+	return app.Save(col)
+}
+
+func ensureAIChatConversationsCollection(app core.App) error {
+	_, err := app.FindCollectionByNameOrId("ai_chat_conversations")
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	col := core.NewBaseCollection("ai_chat_conversations")
+	// Access is mediated exclusively by owner-scoped /api/cejjas/ai-chat/conversations routes
+	// (and PocketBase superusers). Keeping native rules nil prevents cross-user IDOR.
+	col.ListRule = nil
+	col.ViewRule = nil
+	col.CreateRule = nil
+	col.UpdateRule = nil
+	col.DeleteRule = nil
+
+	col.Fields.Add(
+		&core.TextField{Name: "owner_id", Required: true, Max: 120},
+		&core.TextField{Name: "owner_email", Max: 200},
+		&core.TextField{Name: "title", Required: true, Max: 180},
+		&core.SelectField{
+			Name:      "chat_mode",
+			Values:    []string{chatModeExecutive, chatModeTechnical},
+			MaxSelect: 1,
+		},
+		&core.TextField{Name: "language", Max: 8},
+		&core.TextField{Name: "preview", Max: 320},
+		&core.NumberField{Name: "message_count"},
+		&core.JSONField{Name: "messages", MaxSize: 2 * 1024 * 1024},
+		&core.TextField{Name: "last_message_at", Max: 40},
+		&core.AutodateField{Name: "created", OnCreate: true},
+		&core.AutodateField{Name: "updated", OnCreate: true, OnUpdate: true},
+	)
+	col.AddIndex("idx_ai_chat_conv_owner_last", false, "owner_id, last_message_at", "")
+
+	return app.Save(col)
+}
+
+func ensureAISecurityAuditCollection(app core.App) error {
+	_, err := app.FindCollectionByNameOrId(aiSecurityAuditCollection)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	col := core.NewBaseCollection(aiSecurityAuditCollection)
+	// Read exclusively via admin-protected /api/cejjas/ai-security-audit or superusers.
+	col.ListRule = nil
+	col.ViewRule = nil
+	col.CreateRule = nil
+	col.UpdateRule = nil
+	col.DeleteRule = nil
+
+	col.Fields.Add(
+		&core.TextField{Name: "event_type", Required: true, Max: 64},
+		&core.SelectField{
+			Name:      "severity",
+			Values:    []string{"info", "low", "medium", "high"},
+			MaxSelect: 1,
+		},
+		&core.TextField{Name: "actor_id", Max: 120},
+		&core.TextField{Name: "actor_email", Max: 200},
+		&core.TextField{Name: "actor_role", Max: 32},
+		&core.TextField{Name: "chat_mode", Max: 32},
+		&core.TextField{Name: "endpoint", Max: 160},
+		&core.TextField{Name: "ip_address", Max: 64},
+		&core.TextField{Name: "details", Max: 600},
+		&core.AutodateField{Name: "created", OnCreate: true},
+	)
+	col.AddIndex("idx_ai_sec_audit_created", false, "created", "")
+	col.AddIndex("idx_ai_sec_audit_event", false, "event_type, created", "")
+
+	return app.Save(col)
+}
+
+func ensureDirectToolRunsCollection(app core.App) error {
+	_, err := app.FindCollectionByNameOrId(directToolRunsCollection)
+	if err == nil {
+		return nil
+	}
+	if !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+
+	col := core.NewBaseCollection(directToolRunsCollection)
+	// Strictly mediated by RBAC-protected /api/cejjas/tools/* routes (technical/admin/superadmin only).
+	col.ListRule = nil
+	col.ViewRule = nil
+	col.CreateRule = nil
+	col.UpdateRule = nil
+	col.DeleteRule = nil
+
+	col.Fields.Add(
+		&core.SelectField{
+			Name:      "tool",
+			Required:  true,
+			Values:    []string{directToolNmap, directToolNuclei, directToolPrometheus},
+			MaxSelect: 1,
+		},
+		&core.TextField{Name: "target", Required: true, Max: 240},
+		&core.TextField{Name: "target_label", Max: 200},
+		&core.TextField{Name: "profile", Max: 64},
+		&core.SelectField{
+			Name:      "status",
+			Values:    []string{"ok", "warning", "error"},
+			MaxSelect: 1,
+		},
+		&core.NumberField{Name: "duration_ms"},
+		&core.TextField{Name: "summary", Max: 1000},
+		&core.NumberField{Name: "findings_count"},
+		&core.NumberField{Name: "high_risk_count"},
+		&core.JSONField{Name: "result_json", MaxSize: 2 * 1024 * 1024},
+		&core.TextField{Name: "requested_by", Max: 160},
+		&core.AutodateField{Name: "created", OnCreate: true},
+	)
+	col.AddIndex("idx_direct_tool_runs_tool_created", false, "tool, created", "")
 
 	return app.Save(col)
 }

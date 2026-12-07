@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { AuthUser } from "@/services/authService";
+import { AuthUser, canUseTechnicalFeatures } from "@/services/authService";
 import { useTheme } from "@/contexts/ThemeContext";
 import {
   Moon,
@@ -41,6 +41,7 @@ export const Header = ({ currentUser, onLogout }: HeaderProps) => {
   const { language, setLanguage, t } = useLanguage();
   const { sidebarCollapsed, toggleSidebar, isMobileOpen, toggleMobileMenu } = useSidebar();
   const { openChat } = useAIChat();
+  const isTechnicalUser = canUseTechnicalFeatures(currentUser?.role);
   const [greeting, setGreeting] = useState<string>("");
   const navigate = useNavigate();
 
@@ -93,25 +94,41 @@ export const Header = ({ currentUser, onLogout }: HeaderProps) => {
             <Cpu className="h-3.5 w-3.5 mr-1.5 text-muted-foreground" />
             {isEs ? "Activos" : "Assets"}
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs px-2.5"
-            onClick={() => navigate("/analyzer")}
-            title={t("downLowAnalyzer", "menu")}
-          >
-            <Activity className="h-3.5 w-3.5 mr-1.5 text-[hsl(var(--clay))]" />
-            {isEs ? "Analizador" : "Analyzer"}
-          </Button>
+          {isTechnicalUser && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs px-2.5"
+              onClick={() => navigate("/analyzer")}
+              title={t("downLowAnalyzer", "menu")}
+            >
+              <Activity className="h-3.5 w-3.5 mr-1.5 text-[hsl(var(--clay))]" />
+              {isEs ? "Analizador" : "Analyzer"}
+            </Button>
+          )}
           <Button
             variant="outline"
             size="sm"
             className="h-8 text-xs px-2.5"
             onClick={() => openChat()}
-            title={isEs ? "Abrir Chat IA (Ejecutivo / Técnico TI)" : "Open AI Chat (Executive / Technical IT)"}
+            title={
+              isTechnicalUser
+                ? isEs
+                  ? "Abrir Chat IA (Técnico TI / Ejecutivo)"
+                  : "Open AI Chat (Technical IT / Executive)"
+                : isEs
+                ? "Abrir Chat IA Ejecutivo"
+                : "Open Executive AI Chat"
+            }
           >
             <Bot className="h-3.5 w-3.5 mr-1.5 text-[hsl(var(--clay))]" />
-            {isEs ? "Chat IA" : "AI Chat"}
+            {isTechnicalUser
+              ? isEs
+                ? "Chat IA"
+                : "AI Chat"
+              : isEs
+              ? "Chat Ejecutivo"
+              : "Executive Chat"}
           </Button>
           <Button
             variant="outline"

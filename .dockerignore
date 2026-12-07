@@ -1,0 +1,23 @@
+# Version control & IDE metadata
+.git
+.gitignore
+.DS_Store
+.vscode
+.idea
+
+# Secrets & local environment files (never bake into image layers)
+.env
+.env.*
+!.env.example
+server/service-operation/.env
+
+# Local build outputs, dependencies, and runtime databases
+application/node_modules
+application/dist
+dist
+pb_data
+*.db
+*.db-shm
+*.db-wal
+*.log
+*.exe

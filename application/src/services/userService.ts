@@ -1,4 +1,5 @@
 import { pb } from "@/lib/pocketbase";
+import { normalizeUserRole } from "@/services/authService";
 
 export interface User {
   id: string;
@@ -38,7 +39,10 @@ export interface UpdateUserData {
 }
 
 // Helper function to convert PocketBase record to User type
-const convertToUserType = (record: any, role: string = "admin"): User => {
+const convertToUserType = (record: any, role?: string): User => {
+  const isSuper = role === "superadmin" || record?.collectionName === "_superusers";
+  const resolvedRole = normalizeUserRole(role || record?.role, isSuper);
+  const status = record?.status || (record?.isActive === false ? "inactive" : "active");
   return {
     id: record.id,
     created: record.created,
@@ -49,9 +53,9 @@ const convertToUserType = (record: any, role: string = "admin"): User => {
     verified: record.verified,
     full_name: record.full_name,
     avatar: record.avatar,
-    role: role,
-    isActive: record.isActive,
-    status: record.status,
+    role: resolvedRole,
+    isActive: status !== "inactive",
+    status,
   };
 };
 
@@ -75,7 +79,7 @@ export const userService = {
       
       // Combine both user types and mark superadmins
       const allUsers = [
-        ...regularUsers.items.map((user: any) => convertToUserType(user, user.role || "admin")),
+        ...regularUsers.items.map((user: any) => convertToUserType(user, user.role || "executive")),
         ...superadminUsers.items.map((user: any) => convertToUserType(user, "superadmin"))
       ];
       
@@ -92,7 +96,7 @@ export const userService = {
       // Try fetching from regular users first
       try {
         const user = await pb.collection('users').getOne(id);
-        return convertToUserType(user, user.role || "admin");
+        return convertToUserType(user, user.role || "executive");
       } catch (error) {
       }
       
@@ -126,18 +130,18 @@ export const userService = {
         return currentUser;
       }
       
-      // Special handling for role changes between admin and superadmin
+      // Map isActive toggle cleanly to backend status field
+      if (cleanData.isActive !== undefined) {
+        cleanData.status = cleanData.isActive ? "active" : "inactive";
+        delete cleanData.isActive;
+      }
+
+      // Special handling for role changes between regular users and superadmin
       const roleChange = cleanData.role !== undefined;
       const targetRole = roleChange ? cleanData.role : null;
-      
-      // Remove role from regular update if it's being changed
-      if (roleChange) {
-        delete cleanData.role;
-      }
 
       // Handle email updates with proper error handling
       const hasEmailChange = cleanData.email !== undefined;
-      const emailToUpdate = hasEmailChange ? cleanData.email : null;
       
       let updatedUser: User | null = null;
       
@@ -159,15 +163,18 @@ export const userService = {
           throw new Error("User not found during role change");
         }
         
+        const nonRoleUpdates = { ...cleanData };
+        delete nonRoleUpdates.role;
+
         // Prepare user data for transfer
-        const transferData = {
+        const transferData: Record<string, any> = {
           username: currentUser.username,
           email: currentUser.email,
           emailVisibility: currentUser.emailVisibility || true,
           full_name: currentUser.full_name || "",
           avatar: currentUser.avatar || "",
-          isActive: currentUser.isActive !== false,
-          ...cleanData
+          status: currentUser.isActive === false ? "inactive" : "active",
+          ...nonRoleUpdates
         };
         
         try {
@@ -178,11 +185,12 @@ export const userService = {
             await pb.collection('users').delete(id);
             updatedUser = convertToUserType(newSuperUser, "superadmin");
           } else {
-            // Create in regular users collection
+            // Create in regular users collection with the requested RBAC role
+            transferData.role = normalizeUserRole(targetRole, false);
             const newRegularUser = await pb.collection('users').create(transferData);
             // Delete from superadmin
             await pb.collection('_superusers').delete(id);
-            updatedUser = convertToUserType(newRegularUser, "admin");
+            updatedUser = convertToUserType(newRegularUser, transferData.role);
           }
           
         } catch (error) {
@@ -190,18 +198,23 @@ export const userService = {
         }
       } else {
         // Regular update without changing collections
+        if (isCurrentlySuperadmin) {
+          // _superusers collection does not use the regular users role select field
+          delete cleanData.role;
+        } else if (cleanData.role !== undefined) {
+          cleanData.role = normalizeUserRole(cleanData.role, false);
+        }
+
         if (Object.keys(cleanData).length > 0) {
           
           try {
             // Use the appropriate collection
             const collection = isCurrentlySuperadmin ? '_superusers' : 'users';
             const updatedRecord = await pb.collection(collection).update(id, cleanData);
-            updatedUser = convertToUserType(updatedRecord, isCurrentlySuperadmin ? "superadmin" : "admin");
-            
-            
-            // If email was updated successfully, show success message
-            if (hasEmailChange) {
-            }
+            updatedUser = convertToUserType(
+              updatedRecord,
+              isCurrentlySuperadmin ? "superadmin" : (updatedRecord.role || cleanData.role || "executive")
+            );
             
           } catch (error) {
             
@@ -266,12 +279,22 @@ export const userService = {
       // Determine which collection to use based on the role
       const isSuperAdmin = cleanData.role === "superadmin";
       const collection = isSuperAdmin ? '_superusers' : 'users';
-      
+      const payload: Record<string, any> = {
+        ...cleanData,
+        status: cleanData.isActive === false ? "inactive" : "active",
+      };
+      delete payload.isActive;
+
+      if (isSuperAdmin) {
+        delete payload.role;
+      } else {
+        payload.role = normalizeUserRole(cleanData.role, false);
+      }
       
       // Create the user in the appropriate collection
-      const result = await pb.collection(collection).create(cleanData);
+      const result = await pb.collection(collection).create(payload);
       
-      return convertToUserType(result, isSuperAdmin ? "superadmin" : "admin");
+      return convertToUserType(result, isSuperAdmin ? "superadmin" : payload.role);
     } catch (error) {
       throw error;
     }

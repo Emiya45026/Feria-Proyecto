@@ -35,6 +35,8 @@ func main() {
 		DBConnect:            core.DefaultDBConnect,
 	})
 
+	registerCejjasSecurityHooks(app)
+
 	app.OnServe().Bind(&hook.Handler[*core.ServeEvent]{
 		Func: func(e *core.ServeEvent) error {
 			if err := ensureSchemaAndAdmin(app); err != nil {
