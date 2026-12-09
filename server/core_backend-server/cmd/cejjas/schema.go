@@ -47,6 +47,9 @@ func ensureSchemaAndAdmin(app core.App) error {
 	if err := ensureDirectToolRunsCollection(app); err != nil {
 		return fmt.Errorf("direct_tool_runs init: %w", err)
 	}
+	if err := ensureLegacyCollectionsSecurityRules(app); err != nil {
+		return fmt.Errorf("collections security rules init: %w", err)
+	}
 	if err := ensureDefaultSettings(app); err != nil {
 		return fmt.Errorf("default settings init: %w", err)
 	}
@@ -242,13 +245,13 @@ func ensureUsersSecuritySchema(app core.App) error {
 
 func ensureDefaultSettings(app core.App) error {
 	settings := app.Settings()
-	if settings.Meta.AppName == "" || settings.Meta.AppName == "Acme" {
-		settings.Meta.AppName = "CEJJAS Monitor"
+	if settings.Meta.AppName == "" || settings.Meta.AppName == "Acme" || settings.Meta.AppName == "CEJJAS Monitor" {
+		settings.Meta.AppName = "ViperIDS"
 		if settings.Meta.AppURL == "" || settings.Meta.AppURL == "http://localhost:8198" {
 			settings.Meta.AppURL = "http://127.0.0.1:8090"
 		}
-		if settings.Meta.SenderName == "" || settings.Meta.SenderName == "Support" {
-			settings.Meta.SenderName = "CEJJAS Monitor"
+		if settings.Meta.SenderName == "" || settings.Meta.SenderName == "Support" || settings.Meta.SenderName == "CEJJAS Monitor" {
+			settings.Meta.SenderName = "ViperIDS"
 		}
 		if settings.Meta.SenderAddress == "" || settings.Meta.SenderAddress == "support@example.com" {
 			settings.Meta.SenderAddress = "admin@admin.com"
@@ -291,8 +294,12 @@ func ensureAlertMatrixFields(app core.App) error {
 }
 
 func ensureBusinessAssetsCollection(app core.App) error {
-	_, err := app.FindCollectionByNameOrId("business_assets")
+	existing, err := app.FindCollectionByNameOrId("business_assets")
 	if err == nil {
+		if existing.Fields.GetByName("hardware_model") == nil {
+			existing.Fields.Add(&core.TextField{Name: "hardware_model", Max: 64})
+			return app.Save(existing)
+		}
 		return nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -320,6 +327,7 @@ func ensureBusinessAssetsCollection(app core.App) error {
 		&core.TextField{Name: "ip_address", Max: 120},
 		&core.TextField{Name: "mac_address", Max: 64},
 		&core.TextField{Name: "os_firmware", Max: 160},
+		&core.TextField{Name: "hardware_model", Max: 64},
 		&core.TextField{Name: "warranty_expiry", Max: 32},
 		&core.SelectField{
 			Name:      "criticality",
@@ -512,6 +520,97 @@ func ensureDirectToolRunsCollection(app core.App) error {
 	return app.Save(col)
 }
 
+// ensureLegacyCollectionsSecurityRules closes unauthenticated public "" rules inherited from
+// pb_schema.json across all operational and configuration collections.
+// - Sensitive config/secrets (alert_configurations, templates, data_settings, webhook, service_group):
+//   strictly technical/admin (and superusers).
+// - Operational monitoring collections (services, servers, metrics, incidents, ssl, etc.):
+//   active authenticated read; technical/admin write/delete.
+func ensureLegacyCollectionsSecurityRules(app core.App) error {
+	activeAuthRule := types.Pointer(`@request.auth.id != "" && @request.auth.status != "inactive"`)
+	techWriteRule := types.Pointer(`@request.auth.id != "" && @request.auth.status != "inactive" && (@request.auth.role = "admin" || @request.auth.role = "technical")`)
+
+	techOnlyCollections := []string{
+		"alert_configurations",
+		"data_settings",
+		"server_notification_templates",
+		"server_threshold_templates",
+		"service_notification_templates",
+		"ssl_notification_templates",
+		"webhook",
+		"service_group",
+	}
+
+	operationalCollections := []string{
+		"services",
+		"servers",
+		"server_metrics",
+		"dockers",
+		"docker_metrics",
+		"incidents",
+		"maintenance",
+		"operational_page",
+		"status_page_components",
+		"ssl_certificates",
+		"ssl_history",
+		"uptime_data",
+		"ping_data",
+		"tcp_data",
+		"dns_data",
+		"services_metrics",
+		"regional_service",
+		"business_assets",
+		"ai_diagnoses",
+	}
+
+	applyRules := func(name string, readRule, writeRule *string) error {
+		col, err := app.FindCollectionByNameOrId(name)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil
+			}
+			return err
+		}
+		changed := false
+		if !rulePtrEqual(col.ListRule, readRule) {
+			col.ListRule = readRule
+			changed = true
+		}
+		if !rulePtrEqual(col.ViewRule, readRule) {
+			col.ViewRule = readRule
+			changed = true
+		}
+		if !rulePtrEqual(col.CreateRule, writeRule) {
+			col.CreateRule = writeRule
+			changed = true
+		}
+		if !rulePtrEqual(col.UpdateRule, writeRule) {
+			col.UpdateRule = writeRule
+			changed = true
+		}
+		if !rulePtrEqual(col.DeleteRule, writeRule) {
+			col.DeleteRule = writeRule
+			changed = true
+		}
+		if !changed {
+			return nil
+		}
+		return app.Save(col)
+	}
+
+	for _, name := range techOnlyCollections {
+		if err := applyRules(name, techWriteRule, techWriteRule); err != nil {
+			return err
+		}
+	}
+	for _, name := range operationalCollections {
+		if err := applyRules(name, activeAuthRule, techWriteRule); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func ensureDefaultSuperuser(app core.App) error {
 	email := envOrDefault("CEJJAS_ADMIN_EMAIL", "admin@admin.com")
 	password := envOrDefault("CEJJAS_ADMIN_PASSWORD", "admin")
@@ -520,10 +619,17 @@ func ensureDefaultSuperuser(app core.App) error {
 		if _, newErr := app.FindAuthRecordByEmail(core.CollectionNameSuperusers, email); newErr != nil {
 			legacy.SetEmail(email)
 			legacy.SetPassword(password)
-			legacy.Set("full_name", "Administrador CEJJAS Monitor")
+			legacy.Set("full_name", "Administrador ViperIDS")
 			legacy.Set("username", "admin")
 			legacy.Set("status", "active")
 			return app.Save(legacy)
+		}
+	}
+
+	if existing, err := app.FindAuthRecordByEmail(core.CollectionNameSuperusers, email); err == nil && existing != nil {
+		if existing.GetString("full_name") == "Administrador CEJJAS Monitor" {
+			existing.Set("full_name", "Administrador ViperIDS")
+			_ = app.Save(existing)
 		}
 	}
 
@@ -543,7 +649,7 @@ func ensureDefaultSuperuser(app core.App) error {
 	record := core.NewRecord(col)
 	record.SetEmail(email)
 	record.SetPassword(password)
-	record.Set("full_name", "Administrador CEJJAS Monitor")
+	record.Set("full_name", "Administrador ViperIDS")
 	record.Set("username", "admin")
 	record.Set("status", "active")
 	return app.Save(record)

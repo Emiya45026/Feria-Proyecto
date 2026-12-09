@@ -221,20 +221,34 @@ function buildAuthHeaders(json = true): Record<string, string> {
 
 async function parseApiResponse<T>(resp: Response): Promise<T> {
   const text = await resp.text();
-  let data: any = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
+  const contentType = (resp.headers.get("content-type") || "").toLowerCase();
+  let data: Record<string, unknown> | null = null;
+  let parsedOk = false;
+  if (text) {
+    try {
+      const parsed: unknown = JSON.parse(text);
+      if (parsed && typeof parsed === "object") {
+        data = parsed as Record<string, unknown>;
+        parsedOk = true;
+      }
+    } catch {
+      parsedOk = false;
+    }
   }
   if (!resp.ok) {
-    const msg = data?.error || data?.message || `HTTP ${resp.status}`;
+    const msg =
+      (typeof data?.error === "string" && data.error) ||
+      (typeof data?.message === "string" && data.message) ||
+      `HTTP ${resp.status}`;
     const err = new Error(msg) as Error & { toolUnavailable?: boolean; status?: number };
     err.toolUnavailable = Boolean(data?.tool_unavailable);
     err.status = resp.status;
     throw err;
   }
-  return data as T;
+  if (!parsedOk || contentType.includes("text/html")) {
+    throw new Error("El backend devolvió una respuesta no JSON (endpoint no disponible en la versión en ejecución).");
+  }
+  return data as unknown as T;
 }
 
 export const directToolsService = {
@@ -245,6 +259,7 @@ export const directToolsService = {
     const qs = params.toString() ? `?${params.toString()}` : "";
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/status${qs}`, {
       method: "GET",
+      cache: "no-store",
       headers: buildAuthHeaders(false),
     });
     return parseApiResponse<DirectToolsStatusResponse>(resp);
@@ -258,6 +273,7 @@ export const directToolsService = {
   }): Promise<NmapScanResponse> {
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/nmap`, {
       method: "POST",
+      cache: "no-store",
       headers: buildAuthHeaders(true),
       body: JSON.stringify(payload),
     });
@@ -271,6 +287,7 @@ export const directToolsService = {
   }): Promise<NucleiScanResponse> {
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/nuclei`, {
       method: "POST",
+      cache: "no-store",
       headers: buildAuthHeaders(true),
       body: JSON.stringify(payload),
     });
@@ -283,6 +300,7 @@ export const directToolsService = {
   }): Promise<PrometheusOverviewResponse> {
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/prometheus/overview`, {
       method: "POST",
+      cache: "no-store",
       headers: buildAuthHeaders(true),
       body: JSON.stringify(payload || {}),
     });
@@ -297,6 +315,7 @@ export const directToolsService = {
   }): Promise<PrometheusQueryResponse> {
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/prometheus/query`, {
       method: "POST",
+      cache: "no-store",
       headers: buildAuthHeaders(true),
       body: JSON.stringify(payload),
     });
@@ -311,6 +330,7 @@ export const directToolsService = {
   }): Promise<BlackboxProbeResponse> {
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/prometheus/blackbox-probe`, {
       method: "POST",
+      cache: "no-store",
       headers: buildAuthHeaders(true),
       body: JSON.stringify(payload),
     });
@@ -322,6 +342,7 @@ export const directToolsService = {
     if (tool) params.set("tool", tool);
     const resp = await fetch(`${getBaseUrl()}/api/cejjas/tools/history?${params.toString()}`, {
       method: "GET",
+      cache: "no-store",
       headers: buildAuthHeaders(false),
     });
     const data = await parseApiResponse<{ items: DirectToolRunItem[] }>(resp);

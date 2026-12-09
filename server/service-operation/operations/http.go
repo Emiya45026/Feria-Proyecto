@@ -38,10 +38,19 @@ func (h *HTTPOperation) Execute(url, method string) (*types.OperationResult, err
 		result.HTTPMethod = "GET"
 	}
 
-	// Ensure URL has protocol
-	if !strings.HasPrefix(url, "http://") && !strings.HasPrefix(url, "https://") {
-		url = "https://" + url
+	// Ensure URL uses http:// or https:// only
+	trimmedURL := strings.TrimSpace(url)
+	if !strings.Contains(trimmedURL, "://") {
+		trimmedURL = "https://" + trimmedURL
 	}
+	lowerURL := strings.ToLower(trimmedURL)
+	if !strings.HasPrefix(lowerURL, "http://") && !strings.HasPrefix(lowerURL, "https://") {
+		result.Error = "Only http:// and https:// URLs are supported"
+		result.Success = false
+		result.EndTime = time.Now()
+		return result, nil
+	}
+	url = trimmedURL
 
 	start := time.Now()
 
@@ -94,8 +103,9 @@ func (h *HTTPOperation) Execute(url, method string) (*types.OperationResult, err
 		}
 	}
 
-	// Read response body for keyword checking and additional details
-	body, err := io.ReadAll(resp.Body)
+	// Read bounded response body (max 256 KiB) to prevent memory exhaustion on large/streaming endpoints
+	const maxHTTPBodyBytes = 256 * 1024
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxHTTPBodyBytes))
 	if err == nil && len(body) > 0 {
 		result.ResponseBody = string(body)
 		// Update content length if not set by server

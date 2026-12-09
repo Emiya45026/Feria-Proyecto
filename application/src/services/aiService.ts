@@ -214,6 +214,89 @@ export interface AIChatResponse {
   assistant_turn_id?: string;
 }
 
+export interface AITopologyNodeSummary {
+  id: string;
+  parent_id?: string;
+  label: string;
+  kind: string;
+  hardware_label?: string;
+  branch: string;
+  depth: number;
+  status: string;
+  criticality?: string;
+  ip_or_host?: string;
+  cpu_pct?: number;
+  ram_pct?: number;
+  disk_pct?: number;
+  response_ms?: number;
+  cascade_impacted: boolean;
+  descendants_count: number;
+  direct_children_count: number;
+  reasons?: string[];
+}
+
+export interface AITopologyReviewRequest {
+  language: "es" | "en";
+  is_demo: boolean;
+  branch_filter?: string;
+  max_depth: number;
+  branches: string[];
+  stats: {
+    total_infra: number;
+    up_count: number;
+    low_count: number;
+    down_count: number;
+    paused_count: number;
+    impacted_count: number;
+  };
+  nodes: AITopologyNodeSummary[];
+}
+
+export interface AITopologyCompositionItem {
+  category: string;
+  label: string;
+  count: number;
+  vendors?: string[];
+}
+
+export interface AITopologySPOF {
+  node_id: string;
+  name: string;
+  branch: string;
+  status: string;
+  dependent_count: number;
+  risk_level: "critical" | "high" | "medium";
+  reason: string;
+}
+
+export interface AITopologyRecommendation {
+  priority: "critical" | "high" | "medium" | "low";
+  area: "composition" | "structure" | "health" | "security";
+  title: string;
+  detail: string;
+  focus_node_id?: string;
+}
+
+export interface AITopologyReviewResponse {
+  mode: "live" | "fallback";
+  provider: string;
+  model: string;
+  generated_at: string;
+  health_score: number;
+  grade: "optimal" | "watch" | "degraded" | "critical";
+  executive_summary: string;
+  composition_summary: string;
+  composition_breakdown: AITopologyCompositionItem[];
+  structure_summary: string;
+  structure_findings: string[];
+  health_summary: string;
+  health_findings: string[];
+  single_points_of_failure: AITopologySPOF[];
+  recommendations: AITopologyRecommendation[];
+  tokens_used?: number;
+  fallback_notice?: string;
+}
+
 function buildAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -384,6 +467,21 @@ export const aiService = {
       }
       throw new Error(msg);
     }
+  },
+
+  async reviewTopology(req: AITopologyReviewRequest): Promise<AITopologyReviewResponse> {
+    const endpoint = getCurrentEndpoint();
+    const res = await fetch(`${endpoint}/api/cejjas/ai-topology-review`, {
+      method: "POST",
+      headers: buildAuthHeaders(),
+      cache: "no-store",
+      body: JSON.stringify(req),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data?.error || `Topology AI review failed with HTTP ${res.status}`);
+    }
+    return data as AITopologyReviewResponse;
   },
 
   async getSecurityAudit(limit = 50, eventType?: string): Promise<AISecurityAuditItem[]> {

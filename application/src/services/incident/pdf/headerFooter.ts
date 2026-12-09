@@ -28,11 +28,11 @@ export const addHeader = (doc: jsPDF, incident: IncidentItem): number => {
   doc.setFontSize(10);
   doc.text(`Generated on: ${new Date().toLocaleDateString()}`, 105, yPos, { align: 'center' });
   
-  // Add CEJJAS Monitor logo or text
+  // Add ViperIDS logo or text
   yPos += 8;
   doc.setFontSize(12);
   doc.setFont(fonts.italic);
-  doc.text('CEJJAS Monitor Incident Management', 105, yPos, { align: 'center' });
+  doc.text('ViperIDS Incident Management', 105, yPos, { align: 'center' });
   
   // Add horizontal line
   yPos += 5;
@@ -53,7 +53,7 @@ export const addFooter = (doc: jsPDF): void => {
     doc.setFontSize(8);
     doc.setTextColor(100, 100, 100);
     doc.text(
-      `Page ${i} of ${pageCount} | CEJJAS Monitor — Cesar Valenzuela`,
+      `Page ${i} of ${pageCount} | Viper / ViperIDS — Cesar Valenzuela`,
       105,
       285,
       { align: 'center' }

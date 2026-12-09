@@ -2,8 +2,8 @@
 import { AboutTranslations } from '../types/about';
 
 export const aboutTranslations: AboutTranslations = {
-  aboutCejjasMonitor: "About CEJJAS Monitor",
-  systemDescription: "CEJJAS Monitor is an enterprise real-time monitoring stack offering instant visibility into server health, network services, IT assets, incident management, and deep diagnostics.",
+  aboutCejjasMonitor: "About ViperIDS",
+  systemDescription: "ViperIDS is an enterprise real-time monitoring stack offering instant visibility into server health, network services, IT assets, incident management, and deep diagnostics.",
   systemVersion: "System Version",
   license: "License",
   mitLicense: "MIT License",

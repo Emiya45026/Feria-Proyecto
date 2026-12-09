@@ -104,8 +104,10 @@ type nmapXMLRun struct {
 
 type nmapXMLRunStat struct {
 	Finished struct {
-		Elapsed string `xml:"elapsed,attr"`
-		Summary string `xml:"summary,attr"`
+		Elapsed  string `xml:"elapsed,attr"`
+		Summary  string `xml:"summary,attr"`
+		Exit     string `xml:"exit,attr"`
+		ErrorMsg string `xml:"errormsg,attr"`
 	} `xml:"finished"`
 }
 
@@ -204,6 +206,13 @@ func parseNmapXML(raw []byte) ([]NmapHostResult, int, string, string, error) {
 	var parsed nmapXMLRun
 	if err := xml.Unmarshal(trimmed, &parsed); err != nil {
 		return nil, 0, "", "", fmt.Errorf("failed to parse nmap XML: %w", err)
+	}
+	if strings.EqualFold(strings.TrimSpace(parsed.Stats.Finished.Exit), "error") {
+		errMsg := strings.TrimSpace(parsed.Stats.Finished.ErrorMsg)
+		if errMsg == "" {
+			errMsg = "nmap scan exited with error"
+		}
+		return nil, 0, parsed.Version, parsed.Stats.Finished.Elapsed, fmt.Errorf("%s", errMsg)
 	}
 
 	hosts := make([]NmapHostResult, 0, len(parsed.Hosts))

@@ -11,13 +11,14 @@ RUN npm ci --no-audit --no-fund
 COPY application/ ./
 RUN npm run build
 
-# Stage 2: Build Go / PocketBase backend binary (Debian glibc supports GOTOOLCHAIN=auto seamlessly)
-FROM golang:bookworm AS backend-build
+# Stage 2: Build Go / PocketBase backend binary (golang:alpine ships Go 1.27+ with compact footprint)
+FROM golang:alpine AS backend-build
 ARG INCLUDE_NUCLEI=false
-ENV GOTOOLCHAIN=auto
+ENV GOTOOLCHAIN=auto \
+    GOPROXY=https://proxy.golang.org,https://goproxy.io,direct
 WORKDIR /src
 
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache git ca-certificates
 
 COPY server/core_backend-server/go.mod server/core_backend-server/go.sum ./
 RUN go mod download
@@ -36,7 +37,7 @@ FROM alpine:3.20
 LABEL org.opencontainers.image.title="CEJJAS Monitor" \
       org.opencontainers.image.description="All-in-one IT infrastructure monitoring, Direct Tools (Nmap/Nuclei/Prometheus) & AI Copilot platform"
 
-RUN apk add --no-cache ca-certificates iputils tzdata wget nmap
+RUN apk add --no-cache ca-certificates iputils tzdata wget nmap nmap-scripts
 WORKDIR /app
 
 COPY --from=backend-build /cejjas /app/cejjas

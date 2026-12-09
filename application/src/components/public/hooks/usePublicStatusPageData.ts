@@ -1,12 +1,15 @@
-
 import { useState, useEffect } from 'react';
 import { OperationalPageRecord } from '@/types/operational.types';
 import { StatusPageComponentRecord } from '@/types/statusPageComponents.types';
 import { Service, UptimeData } from '@/types/service.types';
-import { operationalPageService } from '@/services/operationalPageService';
-import { statusPageComponentsService } from '@/services/statusPageComponentsService';
-import { serviceService } from '@/services/serviceService';
-import { uptimeService } from '@/services/uptimeService';
+import { getCurrentEndpoint } from '@/lib/pocketbase';
+
+interface PublicStatusPayload {
+  page: OperationalPageRecord;
+  components: StatusPageComponentRecord[];
+  services: Service[];
+  uptime_data: Record<string, UptimeData[]>;
+}
 
 export const usePublicStatusPageData = (slug: string | undefined) => {
   const [page, setPage] = useState<OperationalPageRecord | null>(null);
@@ -23,54 +26,31 @@ export const usePublicStatusPageData = (slug: string | undefined) => {
         setLoading(false);
         return;
       }
-      
+
       try {
         setLoading(true);
         setError(null);
-        
-        // Fetch operational page
-        const pages = await operationalPageService.getOperationalPages();
-        
-        const foundPage = pages.find(p => p.slug === slug && p.is_public === 'true');
-        
-        if (!foundPage) {
+
+        const endpoint = getCurrentEndpoint();
+        const base = endpoint === '/' ? '' : endpoint.replace(/\/$/, '');
+        const resp = await fetch(`${base}/api/cejjas/public-status/${encodeURIComponent(slug)}`);
+        if (!resp.ok) {
           setError('Status page not found or not public');
           setLoading(false);
           return;
         }
-        
-        setPage(foundPage);
-        
-        // Fetch components for this page
-        const pageComponents = await statusPageComponentsService.getStatusPageComponentsByOperationalId(foundPage.id);
-        setComponents(pageComponents);
-        
-        // Fetch all services
-        const allServices = await serviceService.getServices();
-        setServices(allServices);
-        
-        // Fetch uptime data for each component that has a service
-        const uptimePromises = pageComponents
-          .filter(component => component.service_id)
-          .map(async (component) => {
-            try {
-              const endDate = new Date();
-              const startDate = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000); // Last 90 days
-              const history = await uptimeService.getUptimeHistory(component.service_id, 2000, startDate, endDate);
-              return { serviceId: component.service_id, history };
-            } catch (error) {
-              return { serviceId: component.service_id, history: [] };
-            }
-          });
-        
-        const uptimeResults = await Promise.all(uptimePromises);
-        const uptimeMap: Record<string, UptimeData[]> = {};
-        uptimeResults.forEach(result => {
-          uptimeMap[result.serviceId] = result.history;
-        });
-        setUptimeData(uptimeMap);
-        
-        
+
+        const data = (await resp.json()) as PublicStatusPayload;
+        if (!data?.page) {
+          setError('Status page not found or not public');
+          setLoading(false);
+          return;
+        }
+
+        setPage(data.page);
+        setComponents(Array.isArray(data.components) ? data.components : []);
+        setServices(Array.isArray(data.services) ? data.services : []);
+        setUptimeData(data.uptime_data || {});
       } catch (err) {
         setError(`Failed to load status page: ${err}`);
       } finally {
@@ -87,6 +67,6 @@ export const usePublicStatusPageData = (slug: string | undefined) => {
     services,
     uptimeData,
     loading,
-    error
+    error,
   };
 };

@@ -1,8 +1,8 @@
 import { AboutTranslations } from '../types/about';
 
 export const aboutTranslations: AboutTranslations = {
-  aboutCejjasMonitor: "Acerca de CEJJAS Monitor",
-  systemDescription: "CEJJAS Monitor es una plataforma de monitoreo y telemetría empresarial en tiempo real para servidores, servicios de red, activos TI, incidentes y diagnóstico profundo.",
+  aboutCejjasMonitor: "Acerca de ViperIDS",
+  systemDescription: "ViperIDS es una plataforma de monitoreo y telemetría empresarial en tiempo real para servidores, servicios de red, activos TI, incidentes y diagnóstico profundo.",
   systemVersion: "Versión del Sistema",
   license: "Licencia",
   mitLicense: "Licencia MIT",

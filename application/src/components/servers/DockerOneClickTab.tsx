@@ -29,7 +29,7 @@ export const DockerOneClickTab: React.FC<DockerOneClickTabProps> = ({
 }) => {
   const { t } = useLanguage();
   const getDockerOneClickCommand = () => {
-    return `# Ejecutar desde el directorio del proyecto CEJJAS Monitor
+    return `# Ejecutar desde el directorio del proyecto ViperIDS
 cd ./scripts
 chmod +x server-docker-agent.sh
 SERVER_TOKEN="${serverToken}" \\

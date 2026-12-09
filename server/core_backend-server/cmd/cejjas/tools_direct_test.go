@@ -152,6 +152,11 @@ func TestParseNmapXML(t *testing.T) {
 	if hosts[0].Ports[0].Port != 22 || hosts[0].Ports[1].Port != 8090 {
 		t.Fatalf("expected sorted ports 22, 8090; got %+v", hosts[0].Ports)
 	}
+
+	errSample := []byte(`<?xml version="1.0"?><nmaprun version="7.95"><runstats><finished elapsed="0.05" exit="error" errormsg="NSE: could not locate nse_main.lua"/></runstats></nmaprun>`)
+	if _, _, _, _, err := parseNmapXML(errSample); err == nil || !strings.Contains(err.Error(), "nse_main.lua") {
+		t.Fatalf("expected parseNmapXML to surface XML finished exit=error, got err=%v", err)
+	}
 }
 
 func TestParseNucleiJSONL(t *testing.T) {

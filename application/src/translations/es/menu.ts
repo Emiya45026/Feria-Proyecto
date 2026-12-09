@@ -3,6 +3,7 @@ import { MenuTranslations } from '../types/menu';
 export const menuTranslations: MenuTranslations = {
   uptimeMonitoring: "Monitoreo de Servicios",
   assetsCommand: "Activos y Equipos",
+  topology3d: "Topología 3D",
   downLowAnalyzer: "Analizador Caídas/Bajo",
   directTools: "Módulos y Herramientas Externas",
   instanceMonitoring: "Servidores e Instancias",

@@ -91,6 +91,10 @@ export function useSystemSettings() {
     }
   });
 
+  const rawSystemName = settings?.meta?.appName || settings?.system_name || '';
+  const systemName =
+    !rawSystemName || rawSystemName === 'CEJJAS Monitor' ? 'ViperIDS' : rawSystemName;
+
   return {
     settings,
     isLoading,
@@ -100,6 +104,6 @@ export function useSystemSettings() {
     isUpdating: updateSettingsMutation.isPending,
     testEmailConnection: testEmailConnectionMutation.mutate,
     isTestingConnection: testEmailConnectionMutation.isPending,
-    systemName: settings?.meta?.appName || settings?.system_name || 'CEJJAS Monitor',
+    systemName,
   };
 }

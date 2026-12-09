@@ -48,7 +48,17 @@ func main() {
 			if publicDir != "" {
 				if info, err := os.Stat(publicDir); err == nil && info.IsDir() {
 					if !e.Router.HasRoute(http.MethodGet, "/{path...}") {
-						e.Router.GET("/{path...}", apis.Static(os.DirFS(publicDir), true))
+						staticHandler := apis.Static(os.DirFS(publicDir), true)
+						e.Router.GET("/{path...}", func(re *core.RequestEvent) error {
+							p := re.Request.URL.Path
+							if p == "/api" || strings.HasPrefix(p, "/api/") {
+								return re.JSON(http.StatusNotFound, map[string]any{
+									"error": "API endpoint not found",
+									"path":  p,
+								})
+							}
+							return staticHandler(re)
+						})
 					}
 				}
 			}

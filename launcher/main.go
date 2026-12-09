@@ -3,6 +3,8 @@
 package main
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"flag"
 	"fmt"
 	"io"
@@ -83,11 +85,20 @@ func main() {
 	fmt.Printf("Dashboard URL  : %s\n", localURL)
 	fmt.Printf("Probe engine   : %s\n", engineURL)
 
+	engineToken := strings.TrimSpace(os.Getenv("CEJJAS_ENGINE_TOKEN"))
+	if engineToken == "" {
+		buf := make([]byte, 24)
+		if _, rErr := rand.Read(buf); rErr == nil {
+			engineToken = hex.EncodeToString(buf)
+		}
+	}
+
 	backendCmd := exec.Command(backendBin, "serve", "--http="+*httpAddr, "--dir="+dataDir)
 	backendCmd.Env = append(os.Environ(),
 		"PB_DATA_DIR="+dataDir,
 		"PB_PUBLIC_DIR="+publicDir,
 		"CEJJAS_ENGINE_URL="+engineURL,
+		"CEJJAS_ENGINE_TOKEN="+engineToken,
 	)
 	backendCmd.Stdout = backendOut
 	backendCmd.Stderr = backendOut
@@ -106,7 +117,9 @@ func main() {
 
 	engineCmd := exec.Command(engineBin)
 	engineCmd.Env = append(os.Environ(),
+		"BIND_ADDR=127.0.0.1",
 		"PORT="+*enginePort,
+		"CEJJAS_ENGINE_TOKEN="+engineToken,
 		"POCKETBASE_ENABLED=true",
 		"POCKETBASE_URL="+localURL,
 		"ENABLE_LOGGING=true",

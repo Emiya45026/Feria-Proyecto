@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ==============================================================================
-# CEJJAS Monitor — Instalador y Asistente Interactivo para Linux (Kali/Ubuntu/Debian)
+# ViperIDS — Instalador y Asistente Interactivo para Linux (Kali/Ubuntu/Debian)
 # Idiomas: Español / English
 # Opciones: Instalación completa | Comprobar instalación | Herramientas complementarias
 # ==============================================================================
@@ -48,7 +48,7 @@ fail()  { echo -e "${RED}[ERROR ]${NC} $*" >&2; exit 1; }
 
 usage() {
   cat <<'EOF'
-CEJJAS Monitor — Linux / Kali Interactive Installer
+ViperIDS — Linux / Kali Interactive Installer
 
 Usage / Uso:
   ./scripts/install.sh [options]
@@ -219,7 +219,7 @@ resolve_repo_dir() {
     info "$(tr_msg "Actualizando repositorio existente en" "Updating existing repository in") $INSTALL_DIR..."
     git -C "$INSTALL_DIR" pull --ff-only || warn "$(tr_msg "No se pudo actualizar con git pull; usando versión local." "Could not run git pull; keeping local copy.")"
   else
-    info "$(tr_msg "Clonando CEJJAS Monitor en" "Cloning CEJJAS Monitor into") $INSTALL_DIR..."
+    info "$(tr_msg "Clonando ViperIDS en" "Cloning ViperIDS into") $INSTALL_DIR..."
     git clone "$REPO_URL" "$INSTALL_DIR"
   fi
 }
@@ -304,7 +304,7 @@ wait_for_cejjas() {
   info "$(tr_msg "Esperando respuesta de salud en" "Waiting for health check at") $url ..."
   for _ in $(seq 1 40); do
     if curl -fsS --max-time 2 "$url" >/dev/null 2>&1; then
-      ok "$(tr_msg "CEJJAS Monitor está saludable y respondiendo." "CEJJAS Monitor is healthy and responding.")"
+      ok "$(tr_msg "ViperIDS está saludable y respondiendo." "ViperIDS is healthy and responding.")"
       return 0
     fi
     sleep 1
@@ -335,7 +335,7 @@ deploy_docker() {
   fi
 
   ensure_env_file
-  info "$(tr_msg "Construyendo e iniciando CEJJAS Monitor con Docker (imagen todo-en-uno)..." "Building and starting CEJJAS Monitor with Docker (all-in-one image)...")"
+  info "$(tr_msg "Construyendo e iniciando ViperIDS con Docker (imagen todo-en-uno)..." "Building and starting ViperIDS with Docker (all-in-one image)...")"
   cd "$INSTALL_DIR"
   CEJJAS_PORT="$PORT" "${docker_cmd[@]}" compose up -d --build
 
@@ -347,7 +347,7 @@ deploy_docker() {
   host_ip="$(detect_host_ip)"
   echo ""
   echo -e "${BOLD}====================================================${NC}"
-  echo -e "${GREEN}  $(tr_msg "CEJJAS Monitor desplegado con Docker" "CEJJAS Monitor deployed with Docker")${NC}"
+  echo -e "${GREEN}  $(tr_msg "ViperIDS desplegado con Docker" "ViperIDS deployed with Docker")${NC}"
   echo -e "${BOLD}====================================================${NC}"
   echo -e "  $(tr_msg "URL local" "Local URL") : http://127.0.0.1:${PORT}"
   echo -e "  $(tr_msg "URL red  " "LAN URL  ") : http://${host_ip}:${PORT}"
@@ -362,7 +362,7 @@ install_systemd_unit() {
   info "$(tr_msg "Creando servicio systemd en" "Creating systemd service at") $unit_path..."
   run_sudo tee "$unit_path" >/dev/null <<EOF
 [Unit]
-Description=CEJJAS Monitor (Backend + Probe Engine)
+Description=ViperIDS (Backend + Probe Engine)
 After=network-online.target
 Wants=network-online.target
 
@@ -444,7 +444,7 @@ deploy_native() {
       sleep 1
 
       mkdir -p "$INSTALL_DIR/pb_data/logs"
-      info "$(tr_msg "Iniciando CEJJAS Monitor en segundo plano..." "Starting CEJJAS Monitor in background...")"
+      info "$(tr_msg "Iniciando ViperIDS en segundo plano..." "Starting ViperIDS in background...")"
       (
         cd "$INSTALL_DIR"
         if [[ -f "$INSTALL_DIR/.env" ]]; then
@@ -470,7 +470,7 @@ deploy_native() {
   host_ip="$(detect_host_ip)"
   echo ""
   echo -e "${BOLD}====================================================${NC}"
-  echo -e "${GREEN}  $(tr_msg "CEJJAS Monitor instalado en modo nativo" "CEJJAS Monitor installed in native mode") (${DISTRO_NAME})${NC}"
+  echo -e "${GREEN}  $(tr_msg "ViperIDS instalado en modo nativo" "ViperIDS installed in native mode") (${DISTRO_NAME})${NC}"
   echo -e "${BOLD}====================================================${NC}"
   echo -e "  $(tr_msg "Carpeta  " "Directory") : ${INSTALL_DIR}"
   echo -e "  $(tr_msg "URL local" "Local URL") : http://127.0.0.1:${PORT}"
@@ -522,7 +522,7 @@ action_full_install() {
     fi
 
     local p_in=""
-    read_prompt "$(tr_msg "Puerto web/API para CEJJAS Monitor" "Web/API port for CEJJAS Monitor") [${PORT}]: " p_in
+    read_prompt "$(tr_msg "Puerto web/API para ViperIDS" "Web/API port for ViperIDS") [${PORT}]: " p_in
     if [[ -n "$p_in" && "$p_in" =~ ^[0-9]+$ ]]; then
       PORT="$p_in"
     fi
@@ -558,7 +558,7 @@ action_full_install() {
 action_check_installation() {
   echo ""
   echo -e "${BOLD}====================================================${NC}"
-  echo -e "  $(tr_msg "Comprobación de Instalación — CEJJAS Monitor" "Installation Check — CEJJAS Monitor")"
+  echo -e "  $(tr_msg "Comprobación de Instalación — ViperIDS" "Installation Check — ViperIDS")"
   echo -e "${BOLD}====================================================${NC}"
   echo -e "  $(tr_msg "Sistema" "System ") : ${DISTRO_NAME} ($(uname -m))"
 
@@ -641,7 +641,7 @@ action_check_installation() {
   local host_ip
   host_ip="$(detect_host_ip)"
   if [[ -n "$health_json" ]]; then
-    ok "$(tr_msg "CEJJAS Monitor RESPONDE correctamente" "CEJJAS Monitor is UP and responding")"
+    ok "$(tr_msg "ViperIDS RESPONDE correctamente" "ViperIDS is UP and responding")"
     if echo "$health_json" | grep -q '"engine_online":true'; then
       ok "$(tr_msg "Motor de sondas (cejjas-engine): EN LÍNEA" "Probe engine (cejjas-engine): ONLINE")"
     else
@@ -650,7 +650,7 @@ action_check_installation() {
     echo -e "  $(tr_msg "URL local" "Local URL") : http://127.0.0.1:${check_port}"
     echo -e "  $(tr_msg "URL red  " "LAN URL  ") : http://${host_ip}:${check_port}"
   else
-    err_l "$(tr_msg "CEJJAS Monitor no responde en el puerto ${check_port}." "CEJJAS Monitor is not responding on port ${check_port}.")"
+    err_l "$(tr_msg "ViperIDS no responde en el puerto ${check_port}." "ViperIDS is not responding on port ${check_port}.")"
     if [[ "$native_ready" -eq 1 ]]; then
       echo -e "  ${DIM}-> $(tr_msg "Binarios compilados encontrados. Inícialo con:" "Compiled binaries found. Start with:") ${INSTALL_DIR}/dist/cejjas-monitor${NC}"
     else
@@ -759,7 +759,7 @@ select_language() {
 
   echo ""
   echo -e "${BOLD}====================================================${NC}"
-  echo -e "  CEJJAS Monitor — Instalador / Installer"
+  echo -e "  ViperIDS — Instalador / Installer"
   echo -e "${BOLD}====================================================${NC}"
   echo "  1) Español"
   echo "  2) English"
@@ -776,7 +776,7 @@ interactive_menu() {
   while true; do
     echo ""
     echo -e "${BOLD}====================================================${NC}"
-    echo -e "  CEJJAS Monitor — $(tr_msg "Menú Principal" "Main Menu")"
+    echo -e "  ViperIDS — $(tr_msg "Menú Principal" "Main Menu")"
     echo -e "  ${DIM}${DISTRO_NAME} ($(uname -m))${NC}"
     echo -e "${BOLD}====================================================${NC}"
     echo -e "  1) $(tr_msg "Instalación completa (Docker o Nativo)" "Full installation (Docker or Native)")"

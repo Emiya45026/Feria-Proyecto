@@ -91,7 +91,7 @@ export const instanceTranslations: InstanceTranslations = {
   serverToken: "Token del Servidor",
   serverTokenDesc: "Token de autenticación autogenerado",
   systemUrl: "URL del Sistema",
-  systemUrlDesc: "URL API actual del centro CEJJAS",
+  systemUrlDesc: "URL API actual del centro ViperIDS",
   creatingAgent: "Creando Agente...",
   createServerAgent: "Crear Agente de Servidor",
 

@@ -630,8 +630,8 @@ const SecurityTools: React.FC = () => {
                 <div className="rounded-md border border-amber-600/30 bg-amber-600/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3 flex-wrap">
                   <span>
                     {isEs
-                      ? "El backend en ejecución aún no expone /api/cejjas/tools/status. Recompila o reinicia CEJJAS Monitor (install.sh / install.ps1 o Docker) para activar la detección en vivo."
-                      : "The running backend does not expose /api/cejjas/tools/status yet. Rebuild or restart CEJJAS Monitor (install.sh / install.ps1 or Docker) to enable live detection."}
+                      ? "El backend en ejecución aún no expone /api/cejjas/tools/status. Recompila o reinicia ViperIDS (install.sh / install.ps1 o Docker) para activar la detección en vivo."
+                      : "The running backend does not expose /api/cejjas/tools/status yet. Rebuild or restart ViperIDS (install.sh / install.ps1 or Docker) to enable live detection."}
                   </span>
                 </div>
               )}
@@ -932,7 +932,7 @@ const SecurityTools: React.FC = () => {
                     <CardContent className="py-3 px-4 flex flex-col sm:flex-row sm:items-center gap-3">
                       <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground shrink-0">
                         <ServerIcon className="h-3.5 w-3.5 text-[hsl(var(--clay))]" />
-                        {isEs ? "Cargar objetivo desde inventario CEJJAS:" : "Load target from CEJJAS inventory:"}
+                        {isEs ? "Cargar objetivo desde inventario ViperIDS:" : "Load target from ViperIDS inventory:"}
                       </div>
                       <Select value={selectedInventoryId} onValueChange={handleSelectInventory}>
                         <SelectTrigger className="sm:max-w-md h-8 text-xs">
@@ -1749,7 +1749,7 @@ const SecurityTools: React.FC = () => {
                             <Label>{isEs ? "Módulo Blackbox" : "Blackbox module"}</Label>
                             <Select
                               value={bbModule}
-                              onValueChange={(v) => setBbModule(v as any)}
+                              onValueChange={(v) => setBbModule(v as "http_2xx" | "tcp_connect" | "icmp")}
                               disabled={!blackboxReachable || runningBlackbox}
                             >
                               <SelectTrigger>

@@ -569,8 +569,8 @@ export const AIChatProvider: React.FC<{ children: React.ReactNode }> = ({ childr
           err instanceof Error
             ? err.message
             : lang === "en"
-            ? "Could not reach the CEJJAS AI chat endpoint."
-            : "No se pudo consultar el chat IA de CEJJAS.";
+            ? "Could not reach the ViperIDS AI chat endpoint."
+            : "No se pudo consultar el chat IA de ViperIDS.";
 
         const errorTurn: AIChatTurn = {
           id: `e-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

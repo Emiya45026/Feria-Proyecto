@@ -38,7 +38,9 @@ import {
   getCategoryLabel,
   getHealthBadge,
 } from "@/services/assetService";
+import { resolveHardwareModel } from "@/services/hardwareCatalog";
 import { AssetFormDialog } from "@/components/assets/AssetFormDialog";
+import { AssetDetailSidePanel } from "@/components/assets/AssetDetailSidePanel";
 import { CloserLookDrawer, CloserLookTarget } from "@/components/assets/CloserLookDrawer";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -70,6 +72,9 @@ const AssetsCommandCenter: React.FC = () => {
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingAsset, setEditingAsset] = useState<BusinessAsset | null>(null);
+  const [selectedAssetId, setSelectedAssetId] = useState<string | null>(null);
+  const [recentAssetSnapshot, setRecentAssetSnapshot] = useState<BusinessAsset | null>(null);
+  const [justCreatedAssetId, setJustCreatedAssetId] = useState<string | null>(null);
   const [closerLookTarget, setCloserLookTarget] = useState<CloserLookTarget | null>(null);
   const [closerLookOpen, setCloserLookOpen] = useState(false);
   const [importingUnmanaged, setImportingUnmanaged] = useState(false);
@@ -79,7 +84,12 @@ const AssetsCommandCenter: React.FC = () => {
     navigate("/login");
   };
 
-  const { data: assets = [], isLoading: loadingAssets, refetch: refetchAssets } = useQuery({
+  const {
+    data: assets = [],
+    isLoading: loadingAssets,
+    isFetching: fetchingAssets,
+    refetch: refetchAssets,
+  } = useQuery({
     queryKey: ["business-assets"],
     queryFn: () => assetService.getAssets(),
     refetchInterval: 15000,
@@ -175,13 +185,20 @@ const AssetsCommandCenter: React.FC = () => {
 
   const handleSaveAsset = async (data: BusinessAssetInput, existingId?: string) => {
     if (existingId) {
-      await assetService.updateAsset(existingId, data);
+      const updated = await assetService.updateAsset(existingId, data);
+      setRecentAssetSnapshot(updated);
+      setSelectedAssetId(updated.id);
+      setJustCreatedAssetId(null);
       toast({
         title: isEs ? "Activo actualizado" : "Asset updated",
         description: isEs ? `${data.name} guardado.` : `${data.name} saved.`,
       });
     } else {
-      await assetService.createAsset(data);
+      const created = await assetService.createAsset(data);
+      // Immediately open the right-hand 3D detail panel for the newly generated asset
+      setRecentAssetSnapshot(created);
+      setSelectedAssetId(created.id);
+      setJustCreatedAssetId(created.id);
       toast({
         title: isEs ? "Activo registrado" : "Asset registered",
         description: isEs
@@ -190,6 +207,8 @@ const AssetsCommandCenter: React.FC = () => {
       });
     }
     await queryClient.invalidateQueries({ queryKey: ["business-assets"] });
+    await refetchAssets();
+    setRecentAssetSnapshot(null);
   };
 
   const handleDeleteAsset = async (asset: BusinessAsset) => {
@@ -199,6 +218,11 @@ const AssetsCommandCenter: React.FC = () => {
     if (!window.confirm(msg)) return;
     try {
       await assetService.deleteAsset(asset.id);
+      if (selectedAssetId === asset.id) {
+        setSelectedAssetId(null);
+        setRecentAssetSnapshot(null);
+        setJustCreatedAssetId(null);
+      }
       toast({ title: isEs ? "Activo eliminado" : "Asset deleted", description: asset.name });
       refetchAssets();
     } catch (err) {
@@ -222,11 +246,12 @@ const AssetsCommandCenter: React.FC = () => {
       const linkedServerIds = new Set(assets.map((a) => a.linked_server_id).filter(Boolean));
       const linkedServiceIds = new Set(assets.map((a) => a.linked_service_id).filter(Boolean));
       let idx = assets.length + 1;
+      let firstImported: BusinessAsset | null = null;
 
       for (const srv of servers) {
         if (linkedServerIds.has(srv.id)) continue;
-        await assetService.createAsset({
-          asset_tag: `CEJ-SRV-${String(idx++).padStart(3, "0")}`,
+        const createdAsset = await assetService.createAsset({
+          asset_tag: `VPR-SRV-${String(idx++).padStart(3, "0")}`,
           name: srv.name || srv.hostname || (isEs ? "Servidor Administrado" : "Managed Server"),
           category: "server",
           branch: isEs ? "Matriz" : "HQ",
@@ -241,13 +266,14 @@ const AssetsCommandCenter: React.FC = () => {
           latency_warn_ms: 500,
           notes: isEs ? "Autoimportado desde monitoreo de servidores" : "Auto-imported from server monitoring",
         });
+        if (!firstImported) firstImported = createdAsset;
         created++;
       }
 
       for (const svc of services) {
         if (linkedServiceIds.has(svc.id)) continue;
-        await assetService.createAsset({
-          asset_tag: `CEJ-SVC-${String(idx++).padStart(3, "0")}`,
+        const createdAsset = await assetService.createAsset({
+          asset_tag: `VPR-SVC-${String(idx++).padStart(3, "0")}`,
           name: svc.name,
           category: svc.type === "ping" || svc.type === "tcp" ? "network" : "server",
           branch: svc.region_name || "Core",
@@ -263,16 +289,24 @@ const AssetsCommandCenter: React.FC = () => {
             ? `Monitor ${svc.type.toUpperCase()} importado automáticamente`
             : `Auto-imported ${svc.type.toUpperCase()} service monitor`,
         });
+        if (!firstImported) firstImported = createdAsset;
         created++;
+      }
+
+      if (firstImported) {
+        setRecentAssetSnapshot(firstImported);
+        setSelectedAssetId(firstImported.id);
+        setJustCreatedAssetId(firstImported.id);
       }
 
       toast({
         title: isEs ? "Inventario sincronizado" : "Inventory synced",
         description: isEs
-          ? `Se registraron ${created} nodo(s) como Activos CEJJAS.`
-          : `Registered ${created} infrastructure target(s) as CEJJAS Assets.`,
+          ? `Se registraron ${created} nodo(s) como Activos ViperIDS.`
+          : `Registered ${created} infrastructure target(s) as ViperIDS Assets.`,
       });
       await refetchAssets();
+      setRecentAssetSnapshot(null);
     } catch (err) {
       toast({
         title: isEs ? "Error de sincronización" : "Sync error",
@@ -297,6 +331,27 @@ const AssetsCommandCenter: React.FC = () => {
     });
     setCloserLookOpen(true);
   };
+
+  const selectedDetailItem = useMemo(() => {
+    if (!selectedAssetId) return null;
+    const found = enrichedAssets.find((item) => item.asset.id === selectedAssetId);
+    if (found) return found;
+    if (fetchingAssets && recentAssetSnapshot && recentAssetSnapshot.id === selectedAssetId) {
+      const linkedServer = recentAssetSnapshot.linked_server_id
+        ? serverMap.get(recentAssetSnapshot.linked_server_id) || null
+        : null;
+      const linkedService = recentAssetSnapshot.linked_service_id
+        ? serviceMap.get(recentAssetSnapshot.linked_service_id) || null
+        : null;
+      return {
+        asset: recentAssetSnapshot,
+        linkedServer,
+        linkedService,
+        health: evaluateAssetHealth(recentAssetSnapshot, linkedServer, linkedService, language),
+      };
+    }
+    return null;
+  }, [selectedAssetId, enrichedAssets, fetchingAssets, recentAssetSnapshot, serverMap, serviceMap, language]);
 
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
@@ -534,256 +589,319 @@ const AssetsCommandCenter: React.FC = () => {
             </div>
           </div>
 
-          {/* Asset Content */}
-          {loadingAssets ? (
-            <div className="rounded-xl border border-border bg-card/80 p-12 text-center text-muted-foreground">
-              {isEs ? "Cargando flota de activos CEJJAS..." : "Loading CEJJAS asset fleet..."}
-            </div>
-          ) : filtered.length === 0 ? (
-            <div className="cyber-panel rounded-xl border-dashed p-12 text-center space-y-3">
-              <ServerIcon className="h-10 w-10 mx-auto text-cyan-400 opacity-75" />
-              <h3 className="text-lg font-display font-semibold">
-                {isEs
-                  ? "No hay activos que coincidan con el filtro"
-                  : "No business assets match your view"}
-              </h3>
-              <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                {isEs
-                  ? "Registra servidores, switches, cajas POS, impresoras o estaciones para controlar su salud, garantías y diagnóstico en vivo."
-                  : "Register servers, switches, POS terminals, printers, or workstations to track health, owners, warranties, and live diagnostics."}
-              </p>
-              <div className="flex justify-center gap-2 pt-2">
-                {unmanagedCount > 0 && (
-                  <Button variant="outline" onClick={handleImportUnmanaged} disabled={importingUnmanaged}>
-                    <Sparkles className="h-4 w-4 mr-1.5 text-cyan-400" />
+          {/* Asset Content + Right-hand 3D Detail Side Panel */}
+          <div className="flex flex-col lg:flex-row items-start gap-5">
+            <div className="flex-1 min-w-0 w-full">
+              {loadingAssets ? (
+                <div className="rounded-xl border border-border bg-card/80 p-12 text-center text-muted-foreground">
+                  {isEs ? "Cargando flota de activos ViperIDS..." : "Loading ViperIDS asset fleet..."}
+                </div>
+              ) : filtered.length === 0 ? (
+                <div className="cyber-panel rounded-xl border-dashed p-12 text-center space-y-3">
+                  <ServerIcon className="h-10 w-10 mx-auto text-muted-foreground opacity-75" />
+                  <h3 className="text-lg font-display font-semibold">
                     {isEs
-                      ? `Importar ${unmanagedCount} Nodos Existentes`
-                      : `Import ${unmanagedCount} Existing Nodes`}
-                  </Button>
-                )}
-                <Button
-                  className="bg-gradient-to-r from-cyan-500 to-indigo-500 hover:from-cyan-400 hover:to-indigo-400 text-slate-950 font-semibold"
-                  onClick={() => {
-                    setEditingAsset(null);
-                    setFormOpen(true);
-                  }}
+                      ? "No hay activos que coincidan con el filtro"
+                      : "No business assets match your view"}
+                  </h3>
+                  <p className="text-sm text-muted-foreground max-w-md mx-auto">
+                    {isEs
+                      ? "Registra servidores, switches, cajas POS, impresoras o estaciones para controlar su salud, garantías y diagnóstico en vivo."
+                      : "Register servers, switches, POS terminals, printers, or workstations to track health, owners, warranties, and live diagnostics."}
+                  </p>
+                  <div className="flex justify-center gap-2 pt-2">
+                    {unmanagedCount > 0 && (
+                      <Button variant="outline" onClick={handleImportUnmanaged} disabled={importingUnmanaged}>
+                        <Sparkles className="h-4 w-4 mr-1.5 text-[hsl(var(--clay))]" />
+                        {isEs
+                          ? `Importar ${unmanagedCount} Nodos Existentes`
+                          : `Import ${unmanagedCount} Existing Nodes`}
+                      </Button>
+                    )}
+                    <Button
+                      className="editorial-cta bg-primary text-primary-foreground hover:bg-primary/90 font-medium"
+                      onClick={() => {
+                        setEditingAsset(null);
+                        setFormOpen(true);
+                      }}
+                    >
+                      <Plus className="h-4 w-4 mr-1.5 text-[hsl(var(--clay))]" />
+                      {isEs ? "Agregar Primer Activo" : "Add First Asset"}
+                    </Button>
+                  </div>
+                </div>
+              ) : viewMode === "grid" ? (
+                <div
+                  className={`grid grid-cols-1 gap-4 ${
+                    selectedDetailItem ? "md:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-3"
+                  }`}
                 >
-                  <Plus className="h-4 w-4 mr-1.5" />
-                  {isEs ? "Agregar Primer Activo" : "Add First Asset"}
-                </Button>
-              </div>
-            </div>
-          ) : viewMode === "grid" ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filtered.map((item) => {
-                const { asset, linkedServer, linkedService, health } = item;
-                const hStyle = getHealthBadge(health.status, language);
-                const catMeta =
-                  ASSET_CATEGORY_META[asset.category as AssetCategory] || ASSET_CATEGORY_META.server;
-                return (
-                  <Card
-                    key={asset.id}
-                    className="border-border/80 hover:border-cyan-500/45 hover:shadow-[0_0_24px_-12px_rgba(0,229,255,0.45)] transition-all bg-card/90 flex flex-col justify-between"
-                  >
-                    <CardContent className="p-4 space-y-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5 flex-wrap mb-1">
-                            {asset.asset_tag && (
-                              <Badge variant="outline" className="font-mono text-[11px] border-cyan-500/25">
-                                {asset.asset_tag}
-                              </Badge>
-                            )}
-                            <Badge variant="outline" className={`text-[11px] ${catMeta.badgeClass}`}>
-                              {getCategoryLabel(asset.category as AssetCategory, language)}
-                            </Badge>
-                          </div>
-                          <h3 className="font-display font-semibold text-base truncate">{asset.name}</h3>
-                          <p className="text-xs text-muted-foreground font-mono truncate">
-                            {asset.ip_address ||
-                              linkedServer?.ip_address ||
-                              linkedService?.host ||
-                              (isEs ? "Sin IP asignada" : "No IP set")}
-                          </p>
-                        </div>
-                        <Badge variant="outline" className={`shrink-0 ${hStyle.pill}`}>
-                          <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${hStyle.dot}`} />
-                          {hStyle.text}
-                        </Badge>
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground border-t border-border/70 pt-2.5">
-                        <div>
-                          <span className="block opacity-70">{isEs ? "Sucursal" : "Branch"}</span>
-                          <span className="text-foreground font-medium">{asset.branch || "—"}</span>
-                        </div>
-                        <div>
-                          <span className="block opacity-70">{isEs ? "Responsable" : "Owner"}</span>
-                          <span className="text-foreground font-medium">{asset.owner || "—"}</span>
-                        </div>
-                      </div>
-
-                      {(linkedServer || linkedService) && (
-                        <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 border border-border/60 p-2 text-xs font-mono">
-                          <div>
-                            <span className="text-[10px] text-muted-foreground block">CPU</span>
-                            <span className="text-cyan-400">
-                              {linkedServer ? `${health.cpuPct}%` : "—"}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-muted-foreground block">RAM</span>
-                            <span className="text-violet-400">
-                              {linkedServer ? `${health.ramPct}%` : "—"}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-muted-foreground block">
-                              {isEs ? "LATENCIA" : "LATENCY"}
-                            </span>
-                            <span className="text-amber-400">
-                              {linkedService ? `${health.responseMs}ms` : "—"}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-
-                      <p className="text-xs text-muted-foreground line-clamp-1">{health.reasons[0]}</p>
-
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-border/70">
-                        <Button
-                          size="sm"
-                          className="h-8 text-xs bg-primary/15 hover:bg-primary/25 text-primary border border-primary/35 font-medium"
-                          variant="outline"
-                          onClick={() => openCloserLook(item)}
-                        >
-                          <Eye className="h-3.5 w-3.5 mr-1.5" />
-                          {isEs ? "Inspección Profunda" : "Closer Look"}
-                        </Button>
-                        <div className="flex items-center gap-1">
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8"
-                            onClick={() => {
-                              setEditingAsset(asset);
-                              setFormOpen(true);
-                            }}
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-rose-400 hover:text-rose-300"
-                            onClick={() => handleDeleteAsset(asset)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-border/80 bg-card overflow-x-auto shadow-md">
-              <table className="w-full text-sm">
-                <thead className="border-b border-border bg-muted/40 text-xs uppercase text-muted-foreground">
-                  <tr>
-                    <th className="text-left p-3">{isEs ? "Código / Activo" : "Tag / Asset"}</th>
-                    <th className="text-left p-3">{isEs ? "Categoría" : "Category"}</th>
-                    <th className="text-left p-3">{isEs ? "Sucursal y Responsable" : "Branch & Owner"}</th>
-                    <th className="text-left p-3">{isEs ? "IP / Destino" : "IP / Target"}</th>
-                    <th className="text-left p-3">{isEs ? "Salud" : "Health"}</th>
-                    <th className="text-left p-3">{isEs ? "Telemetría" : "Telemetry"}</th>
-                    <th className="text-right p-3">{isEs ? "Acciones" : "Actions"}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
                   {filtered.map((item) => {
                     const { asset, linkedServer, linkedService, health } = item;
                     const hStyle = getHealthBadge(health.status, language);
                     const catMeta =
-                      ASSET_CATEGORY_META[asset.category as AssetCategory] ||
-                      ASSET_CATEGORY_META.server;
+                      ASSET_CATEGORY_META[asset.category as AssetCategory] || ASSET_CATEGORY_META.server;
+                    const hwMeta = resolveHardwareModel({
+                      hardware_model: asset.hardware_model,
+                      category: asset.category,
+                      name: asset.name,
+                      os_firmware: asset.os_firmware || linkedServer?.os_type,
+                      notes: asset.notes,
+                    });
+                    const isSelected = selectedAssetId === asset.id;
                     return (
-                      <tr key={asset.id} className="hover:bg-primary/5 transition-colors">
-                        <td className="p-3">
-                          <div className="font-medium">{asset.name}</div>
-                          <div className="text-xs font-mono text-cyan-400">{asset.asset_tag}</div>
-                        </td>
-                        <td className="p-3">
-                          <Badge variant="outline" className={catMeta.badgeClass}>
-                            {getCategoryLabel(asset.category as AssetCategory, language)}
-                          </Badge>
-                        </td>
-                        <td className="p-3 text-xs">
-                          <div>{asset.branch || "—"}</div>
-                          <div className="text-muted-foreground">{asset.owner || "—"}</div>
-                        </td>
-                        <td className="p-3 font-mono text-xs">
-                          {asset.ip_address || linkedServer?.ip_address || linkedService?.host || "—"}
-                        </td>
-                        <td className="p-3">
-                          <Badge variant="outline" className={hStyle.pill}>
-                            {hStyle.text}
-                          </Badge>
-                        </td>
-                        <td className="p-3 font-mono text-xs text-muted-foreground">
-                          {linkedServer ? (
-                            <span className="inline-flex items-center gap-1 mr-2 text-cyan-400">
-                              <Cpu className="h-3 w-3" /> {health.cpuPct}% / {health.ramPct}%
-                            </span>
-                          ) : null}
-                          {linkedService ? (
-                            <span className="inline-flex items-center gap-1 text-amber-400">
-                              <Activity className="h-3 w-3" /> {health.responseMs}ms
-                            </span>
-                          ) : !linkedServer ? (
-                            "—"
-                          ) : null}
-                        </td>
-                        <td className="p-3 text-right">
-                          <div className="inline-flex items-center gap-1">
+                      <Card
+                        key={asset.id}
+                        onClick={() => {
+                          setSelectedAssetId(asset.id);
+                          setJustCreatedAssetId(null);
+                        }}
+                        className={`cursor-pointer transition-all bg-card/90 flex flex-col justify-between ${
+                          isSelected
+                            ? "border-primary ring-1 ring-primary/40"
+                            : "border-border/80 hover:border-foreground/35"
+                        }`}
+                      >
+                        <CardContent className="p-4 space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5 flex-wrap mb-1">
+                                {asset.asset_tag && (
+                                  <Badge variant="outline" className="font-mono text-[11px]">
+                                    {asset.asset_tag}
+                                  </Badge>
+                                )}
+                                <Badge variant="outline" className={`text-[11px] ${catMeta.badgeClass}`}>
+                                  {getCategoryLabel(asset.category as AssetCategory, language)}
+                                </Badge>
+                              </div>
+                              <h3 className="font-display font-semibold text-base truncate">{asset.name}</h3>
+                              <p className="text-[11px] font-mono text-muted-foreground truncate">
+                                {hwMeta.vendor} {hwMeta.series} ·{" "}
+                                {asset.ip_address ||
+                                  linkedServer?.ip_address ||
+                                  linkedService?.host ||
+                                  (isEs ? "Sin IP asignada" : "No IP set")}
+                              </p>
+                            </div>
+                            <Badge variant="outline" className={`shrink-0 ${hStyle.pill}`}>
+                              <span className={`w-1.5 h-1.5 rounded-full mr-1.5 ${hStyle.dot}`} />
+                              {hStyle.text}
+                            </Badge>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground border-t border-border/70 pt-2.5">
+                            <div>
+                              <span className="block opacity-70">{isEs ? "Sucursal" : "Branch"}</span>
+                              <span className="text-foreground font-medium">{asset.branch || "—"}</span>
+                            </div>
+                            <div>
+                              <span className="block opacity-70">{isEs ? "Responsable" : "Owner"}</span>
+                              <span className="text-foreground font-medium">{asset.owner || "—"}</span>
+                            </div>
+                          </div>
+
+                          {(linkedServer || linkedService) && (
+                            <div className="grid grid-cols-3 gap-2 rounded-lg bg-muted/40 border border-border/60 p-2 text-xs font-mono">
+                              <div>
+                                <span className="text-[10px] text-muted-foreground block">CPU</span>
+                                <span className="text-foreground font-medium">
+                                  {linkedServer ? `${health.cpuPct}%` : "—"}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-muted-foreground block">RAM</span>
+                                <span className="text-foreground font-medium">
+                                  {linkedServer ? `${health.ramPct}%` : "—"}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="text-[10px] text-muted-foreground block">
+                                  {isEs ? "LATENCIA" : "LATENCY"}
+                                </span>
+                                <span className="text-foreground font-medium">
+                                  {linkedService ? `${health.responseMs}ms` : "—"}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          <p className="text-xs text-muted-foreground line-clamp-1">{health.reasons[0]}</p>
+
+                          <div
+                            className="flex items-center justify-between gap-2 pt-2 border-t border-border/70"
+                            onClick={(e) => e.stopPropagation()}
+                          >
                             <Button
                               size="sm"
+                              className="h-8 text-xs bg-primary/10 hover:bg-primary/20 text-foreground border border-border font-medium"
                               variant="outline"
-                              className="h-7 text-xs border-primary/30 text-primary hover:bg-primary/10"
                               onClick={() => openCloserLook(item)}
                             >
-                              <Eye className="h-3 w-3 mr-1" />{" "}
-                              {isEs ? "Inspección" : "Closer Look"}
+                              <Eye className="h-3.5 w-3.5 mr-1.5" />
+                              {isEs ? "Inspección Profunda" : "Closer Look"}
                             </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7"
-                              onClick={() => {
-                                setEditingAsset(asset);
-                                setFormOpen(true);
-                              }}
-                            >
-                              <Edit3 className="h-3.5 w-3.5" />
-                            </Button>
-                            <Button
-                              size="icon"
-                              variant="ghost"
-                              className="h-7 w-7 text-rose-400"
-                              onClick={() => handleDeleteAsset(asset)}
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            <div className="flex items-center gap-1">
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                onClick={() => {
+                                  setEditingAsset(asset);
+                                  setFormOpen(true);
+                                }}
+                              >
+                                <Edit3 className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8 text-destructive hover:text-destructive"
+                                onClick={() => handleDeleteAsset(asset)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
                           </div>
-                        </td>
-                      </tr>
+                        </CardContent>
+                      </Card>
                     );
                   })}
-                </tbody>
-              </table>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-border/80 bg-card overflow-x-auto shadow-sm">
+                  <table className="w-full text-sm">
+                    <thead className="border-b border-border bg-muted/40 text-xs uppercase text-muted-foreground">
+                      <tr>
+                        <th className="text-left p-3">{isEs ? "Código / Activo" : "Tag / Asset"}</th>
+                        <th className="text-left p-3">{isEs ? "Categoría" : "Category"}</th>
+                        <th className="text-left p-3">{isEs ? "Sucursal y Responsable" : "Branch & Owner"}</th>
+                        <th className="text-left p-3">{isEs ? "IP / Destino" : "IP / Target"}</th>
+                        <th className="text-left p-3">{isEs ? "Salud" : "Health"}</th>
+                        <th className="text-left p-3">{isEs ? "Telemetría" : "Telemetry"}</th>
+                        <th className="text-right p-3">{isEs ? "Acciones" : "Actions"}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/70">
+                      {filtered.map((item) => {
+                        const { asset, linkedServer, linkedService, health } = item;
+                        const hStyle = getHealthBadge(health.status, language);
+                        const catMeta =
+                          ASSET_CATEGORY_META[asset.category as AssetCategory] ||
+                          ASSET_CATEGORY_META.server;
+                        const isSelected = selectedAssetId === asset.id;
+                        return (
+                          <tr
+                            key={asset.id}
+                            onClick={() => {
+                              setSelectedAssetId(asset.id);
+                              setJustCreatedAssetId(null);
+                            }}
+                            className={`cursor-pointer transition-colors ${
+                              isSelected ? "bg-secondary/70" : "hover:bg-secondary/40"
+                            }`}
+                          >
+                            <td className="p-3">
+                              <div className="font-medium">{asset.name}</div>
+                              <div className="text-xs font-mono text-muted-foreground">{asset.asset_tag}</div>
+                            </td>
+                            <td className="p-3">
+                              <Badge variant="outline" className={catMeta.badgeClass}>
+                                {getCategoryLabel(asset.category as AssetCategory, language)}
+                              </Badge>
+                            </td>
+                            <td className="p-3 text-xs">
+                              <div>{asset.branch || "—"}</div>
+                              <div className="text-muted-foreground">{asset.owner || "—"}</div>
+                            </td>
+                            <td className="p-3 font-mono text-xs">
+                              {asset.ip_address || linkedServer?.ip_address || linkedService?.host || "—"}
+                            </td>
+                            <td className="p-3">
+                              <Badge variant="outline" className={hStyle.pill}>
+                                {hStyle.text}
+                              </Badge>
+                            </td>
+                            <td className="p-3 font-mono text-xs text-muted-foreground">
+                              {linkedServer ? (
+                                <span className="inline-flex items-center gap-1 mr-2">
+                                  <Cpu className="h-3 w-3" /> {health.cpuPct}% / {health.ramPct}%
+                                </span>
+                              ) : null}
+                              {linkedService ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Activity className="h-3 w-3" /> {health.responseMs}ms
+                                </span>
+                              ) : !linkedServer ? (
+                                "—"
+                              ) : null}
+                            </td>
+                            <td className="p-3 text-right" onClick={(e) => e.stopPropagation()}>
+                              <div className="inline-flex items-center gap-1">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 text-xs"
+                                  onClick={() => openCloserLook(item)}
+                                >
+                                  <Eye className="h-3 w-3 mr-1" />{" "}
+                                  {isEs ? "Inspección" : "Closer Look"}
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7"
+                                  onClick={() => {
+                                    setEditingAsset(asset);
+                                    setFormOpen(true);
+                                  }}
+                                >
+                                  <Edit3 className="h-3.5 w-3.5" />
+                                </Button>
+                                <Button
+                                  size="icon"
+                                  variant="ghost"
+                                  className="h-7 w-7 text-destructive hover:text-destructive"
+                                  onClick={() => handleDeleteAsset(asset)}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          )}
+
+            {selectedDetailItem && (
+              <AssetDetailSidePanel
+                asset={selectedDetailItem.asset}
+                linkedServer={selectedDetailItem.linkedServer}
+                linkedService={selectedDetailItem.linkedService}
+                health={selectedDetailItem.health}
+                allAssets={assets}
+                justCreated={justCreatedAssetId === selectedDetailItem.asset.id}
+                onClose={() => {
+                  setSelectedAssetId(null);
+                  setJustCreatedAssetId(null);
+                }}
+                onSelectAsset={(id) => {
+                  setSelectedAssetId(id);
+                  setJustCreatedAssetId(null);
+                }}
+                onInspect={() => openCloserLook(selectedDetailItem)}
+                onEdit={() => {
+                  setEditingAsset(selectedDetailItem.asset);
+                  setFormOpen(true);
+                }}
+                onDelete={() => handleDeleteAsset(selectedDetailItem.asset)}
+              />
+            )}
+          </div>
         </main>
       </div>
 

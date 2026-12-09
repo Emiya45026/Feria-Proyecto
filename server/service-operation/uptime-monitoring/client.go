@@ -37,7 +37,7 @@ func NewUptimeClient(pbClient *pocketbase.PocketBaseClient) *UptimeClient {
 func (uc *UptimeClient) GetServices() ([]UptimeService, error) {
 	url := fmt.Sprintf("%s/api/collections/services/records", uc.pbClient.GetBaseURL())
 	
-	resp, err := http.Get(url)
+	resp, err := uc.pbClient.GetHTTPClient().Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch services: %v", err)
 	}
@@ -64,7 +64,7 @@ func (uc *UptimeClient) GetLatestMetricRecord(serviceID, collection string) ([]M
 		uc.pbClient.GetBaseURL(), collection, serviceID)
 	
 	
-	resp, err := http.Get(url)
+	resp, err := uc.pbClient.GetHTTPClient().Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch metric record: %v", err)
 	}

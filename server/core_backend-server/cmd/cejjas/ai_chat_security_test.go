@@ -301,4 +301,32 @@ func TestUsersSecuritySchemaAndAuditPersistence(t *testing.T) {
 	if strings.Contains(events[0].Details, "secret_token_xyz") {
 		t.Fatalf("expected audit details to redact secrets, got %q", events[0].Details)
 	}
+
+	// Verify hardened legacy collection rules (no public "" access on secrets or inventory)
+	alertCol, err := app.FindCollectionByNameOrId("alert_configurations")
+	if err != nil {
+		t.Fatalf("alert_configurations collection missing: %v", err)
+	}
+	if alertCol.ListRule == nil || *alertCol.ListRule == "" || !strings.Contains(*alertCol.ListRule, `@request.auth.role = "technical"`) {
+		t.Fatalf("expected alert_configurations ListRule to require technical/admin auth, got %v", alertCol.ListRule)
+	}
+
+	svcCol, err := app.FindCollectionByNameOrId("services")
+	if err != nil {
+		t.Fatalf("services collection missing: %v", err)
+	}
+	if svcCol.ListRule == nil || *svcCol.ListRule == "" || !strings.Contains(*svcCol.ListRule, `@request.auth.id != ""`) {
+		t.Fatalf("expected services ListRule to require auth, got %v", svcCol.ListRule)
+	}
+	if svcCol.DeleteRule == nil || !strings.Contains(*svcCol.DeleteRule, `@request.auth.role = "technical"`) {
+		t.Fatalf("expected services DeleteRule to require technical/admin role, got %v", svcCol.DeleteRule)
+	}
+
+	toolsCol, err := app.FindCollectionByNameOrId(directToolRunsCollection)
+	if err != nil {
+		t.Fatalf("direct_tool_runs collection missing: %v", err)
+	}
+	if toolsCol.ListRule != nil || toolsCol.CreateRule != nil {
+		t.Fatalf("expected direct_tool_runs rules to be locked (nil)")
+	}
 }

@@ -915,7 +915,7 @@ func buildChatSystemPrompt(chatMode, lang string) string {
 
 	if chatMode == chatModeExecutive {
 		return strings.Join([]string{
-			"You are the Executive Business-Continuity Advisor embedded inside CEJJAS Monitor.",
+			"You are the Executive Business-Continuity Advisor embedded inside ViperIDS (Viper).",
 			"Your audience is NON-TECHNICAL company personnel (executives, operations managers, branch leaders, finance, HR, and stakeholders outside IT).",
 			"Translate every technical monitoring finding (downtime, latency, CPU/RAM/disk load, SSL expiration, containers, incidents) into plain business language: service availability, operational impact on staff/customers, affected branches/areas, urgency level, and practical next steps to coordinate with IT.",
 			"STRICT EXECUTIVE RULES:",
@@ -936,7 +936,7 @@ func buildChatSystemPrompt(chatMode, lang string) string {
 	}
 
 	return strings.Join([]string{
-		"You are a Senior SRE, Infrastructure & Network Security Copilot embedded inside CEJJAS Monitor.",
+		"You are a Senior SRE, Infrastructure & Network Security Copilot embedded inside ViperIDS (Viper).",
 		"Your audience is IT specialists (sysadmins, NOC operators, DevOps, network & security engineers).",
 		"Answer questions and propose concrete technical troubleshooting/remediation grounded strictly in <environment_snapshot>.",
 		"STRICT TECHNICAL RULES:",
@@ -1306,12 +1306,12 @@ func buildExecutiveHeuristicReply(
 	} else if wantsAssets {
 		branches := uniqueBranches(snap.BusinessAssets)
 		if isEn {
-			paragraphs = append(paragraphs, fmt.Sprintf("CEJJAS currently tracks %d business assets (%d marked high/critical priority). Overall operational status: %s.", sum.AssetsTotal, sum.CriticalAssets, statusLabel))
+			paragraphs = append(paragraphs, fmt.Sprintf("ViperIDS currently tracks %d business assets (%d marked high/critical priority). Overall operational status: %s.", sum.AssetsTotal, sum.CriticalAssets, statusLabel))
 			if len(branches) > 0 {
 				paragraphs = append(paragraphs, fmt.Sprintf("Covered locations/areas: %s.", strings.Join(branches, ", ")))
 			}
 		} else {
-			paragraphs = append(paragraphs, fmt.Sprintf("CEJJAS monitorea actualmente %d activos empresariales (%d de prioridad alta o crítica). Estado operativo general: %s.", sum.AssetsTotal, sum.CriticalAssets, statusLabel))
+			paragraphs = append(paragraphs, fmt.Sprintf("ViperIDS monitorea actualmente %d activos empresariales (%d de prioridad alta o crítica). Estado operativo general: %s.", sum.AssetsTotal, sum.CriticalAssets, statusLabel))
 			if len(branches) > 0 {
 				paragraphs = append(paragraphs, fmt.Sprintf("Sucursales o áreas cubiertas: %s.", strings.Join(branches, ", ")))
 			}

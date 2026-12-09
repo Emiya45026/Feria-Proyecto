@@ -76,7 +76,7 @@ export const NocQuickStrip: React.FC<NocQuickStripProps> = ({ services }) => {
           <div>
             <div className="flex items-center gap-2">
               <span className="text-base font-display font-medium text-foreground">
-                {isEs ? "Estado Operativo CEJJAS Monitor" : "CEJJAS Monitor Operations"}
+                {isEs ? "Estado Operativo ViperIDS" : "ViperIDS Operations"}
               </span>
               <Badge
                 variant="outline"

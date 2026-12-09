@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Laptop, Loader2, Sparkles, Zap } from "lucide-react";
+import { Box, Laptop, Loader2, Sparkles, Zap } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +28,10 @@ import {
   assetService,
   getCategoryLabel,
 } from "@/services/assetService";
+import {
+  getHardwareModelsForCategory,
+  resolveHardwareModel,
+} from "@/services/hardwareCatalog";
 import { Server } from "@/types/server.types";
 import { Service } from "@/types/service.types";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -53,6 +57,7 @@ const DEFAULT_FORM: BusinessAssetInput = {
   ip_address: "",
   mac_address: "",
   os_firmware: "",
+  hardware_model: "",
   warranty_expiry: "",
   criticality: "high",
   linked_server_id: "",
@@ -180,6 +185,7 @@ export const AssetFormDialog: React.FC<AssetFormDialogProps> = ({
         ip_address: asset.ip_address || "",
         mac_address: asset.mac_address || "",
         os_firmware: asset.os_firmware || "",
+        hardware_model: asset.hardware_model || "",
         warranty_expiry: asset.warranty_expiry || "",
         criticality: (asset.criticality as AssetCriticality) || "high",
         linked_server_id: asset.linked_server_id || "",
@@ -197,7 +203,7 @@ export const AssetFormDialog: React.FC<AssetFormDialogProps> = ({
         ...DEFAULT_FORM,
         branch: isEs ? "Matriz" : "HQ",
         owner: isEs ? "Operaciones TI" : "IT Operations",
-        asset_tag: `CEJ-${seq}`,
+        asset_tag: `VPR-${seq}`,
       });
     }
   }, [open, asset, allAssets.length, isEs]);
@@ -323,6 +329,7 @@ export const AssetFormDialog: React.FC<AssetFormDialogProps> = ({
           ip_address: form.ip_address.trim(),
           mac_address: (form.mac_address || "").trim(),
           os_firmware: (form.os_firmware || "").trim(),
+          hardware_model: (form.hardware_model || "").trim(),
           warranty_expiry: (form.warranty_expiry || "").trim(),
           notes: (form.notes || "").trim(),
         },
@@ -413,7 +420,7 @@ export const AssetFormDialog: React.FC<AssetFormDialogProps> = ({
                 id="asset_tag"
                 value={form.asset_tag}
                 onChange={(e) => setForm({ ...form, asset_tag: e.target.value })}
-                placeholder="CEJ-001"
+                placeholder="VPR-001"
                 className="font-mono"
               />
             </div>
@@ -440,7 +447,16 @@ export const AssetFormDialog: React.FC<AssetFormDialogProps> = ({
               <Label>{isEs ? "Categoría" : "Category"}</Label>
               <Select
                 value={form.category}
-                onValueChange={(v) => setForm({ ...form, category: v as AssetCategory })}
+                onValueChange={(v) => {
+                  const nextCat = v as AssetCategory;
+                  const validModels = getHardwareModelsForCategory(nextCat);
+                  const keepModel = validModels.some((m) => m.id === form.hardware_model);
+                  setForm({
+                    ...form,
+                    category: nextCat,
+                    hardware_model: keepModel ? form.hardware_model : "",
+                  });
+                }}
               >
                 <SelectTrigger>
                   <SelectValue />
@@ -484,6 +500,56 @@ export const AssetFormDialog: React.FC<AssetFormDialogProps> = ({
               />
             </div>
           </div>
+
+          {/* Real-world 3D Hardware Series Selector */}
+          {(() => {
+            const categoryModels = getHardwareModelsForCategory(form.category);
+            const previewModel = resolveHardwareModel({
+              hardware_model: form.hardware_model,
+              category: form.category,
+              name: form.name,
+              os_firmware: form.os_firmware,
+              notes: form.notes,
+            });
+            return (
+              <div className="rounded-sm border border-border/80 bg-secondary/35 p-3 space-y-2">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <Label className="flex items-center gap-1.5 text-xs font-medium">
+                    <Box className="h-3.5 w-3.5 text-[hsl(var(--clay))]" />
+                    {isEs ? "Modelo / Serie de Hardware (Vista 3D)" : "Hardware Model / Series (3D View)"}
+                  </Label>
+                  <span className="text-[11px] font-mono text-muted-foreground">
+                    {isEs ? "Render 3D:" : "3D Render:"}{" "}
+                    <strong className="text-foreground font-medium">
+                      {previewModel.vendor} {previewModel.series}
+                    </strong>
+                  </span>
+                </div>
+                <Select
+                  value={form.hardware_model || "__auto__"}
+                  onValueChange={(val) =>
+                    setForm({ ...form, hardware_model: val === "__auto__" ? "" : val })
+                  }
+                >
+                  <SelectTrigger className="bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__auto__">
+                      {isEs
+                        ? `Auto-detectar por nombre (actual: ${previewModel.vendor} ${previewModel.series})`
+                        : `Auto-detect from name (current: ${previewModel.vendor} ${previewModel.series})`}
+                    </SelectItem>
+                    {categoryModels.map((model) => (
+                      <SelectItem key={model.id} value={model.id}>
+                        {model.label} — {isEs ? model.formFactorEs : model.formFactorEn}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            );
+          })()}
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="space-y-1.5">

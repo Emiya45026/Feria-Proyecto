@@ -81,7 +81,7 @@ func createHTMLEmailBody(message, severity string) string {
 <body style="margin:0;padding:20px;font-family:Arial,sans-serif;background-color:#f5f5f5;">
 <div style="max-width:600px;margin:0 auto;background-color:white;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,0.1);">
   <div style="background-color:%s;color:%s;padding:20px;border-radius:8px 8px 0 0;border-left:4px solid %s;">
-    <h2 style="margin:0;font-size:18px;">%s Alerta CEJJAS Monitor</h2>
+    <h2 style="margin:0;font-size:18px;">%s Alerta ViperIDS</h2>
   </div>
   <div style="padding:20px;">
     <div style="background-color:#f8f9fa;padding:15px;border-radius:6px;border-left:3px solid %s;">
@@ -89,7 +89,7 @@ func createHTMLEmailBody(message, severity string) string {
     </div>
     <div style="margin-top:20px;padding-top:15px;border-top:1px solid #e5e7eb;">
       <p style="margin:0;font-size:12px;color:#6b7280;text-align:center;">
-        Notificación automática de CEJJAS Monitor — %s
+        Notificación automática de ViperIDS — %s
       </p>
     </div>
   </div>
@@ -101,7 +101,7 @@ func createHTMLEmailBody(message, severity string) string {
 func createPlainEmailBody(message, severity string) string {
 	style := emailStyles[severity]
 	sep := strings.Repeat("=", 50)
-	return fmt.Sprintf("%s\n%s %s — CEJJAS MONITOR\n%s\n\n%s\n\n%s\n%s\n",
+	return fmt.Sprintf("%s\n%s %s — VIPERIDS\n%s\n\n%s\n\n%s\n%s\n",
 		sep, style.emoji, style.label, sep, message, sep, time.Now().Format("2006-01-02 15:04:05 MST"))
 }
 

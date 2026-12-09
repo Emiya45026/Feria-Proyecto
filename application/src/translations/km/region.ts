@@ -66,7 +66,7 @@ export const regionTranslations: RegionTranslations = {
   downloadArm64Notice: "✅ ប្រសិនបើអ្នកកំពុងប្រើស្ថាបត្យកម្ម arm64 សូមទាញយកកញ្ចប់នេះ�।",
   step2InstallPackage: "ជំហានទី២: ដំឡើងកញ្ចប់",
   step3ConfigureAgent: "ជំហានទី៣: កំណត់រចនាសម្ព័ន្ធភ្នាក់ងារ",
-  copySampleConfiguration: "កំណត់រចនាសម្ព័ន្ធអថេរ POCKETBASE_URL, AGENT_TOKEN, AGENT_ID, REGION_NAME និង AGENT_IP សម្រាប់ភ្នាក់ងារតំបន់ CEJJAS Monitor",
+  copySampleConfiguration: "កំណត់រចនាសម្ព័ន្ធអថេរ POCKETBASE_URL, AGENT_TOKEN, AGENT_ID, REGION_NAME និង AGENT_IP សម្រាប់ភ្នាក់ងារតំបន់ ViperIDS",
   addConfigurationValues: "បន្ថែមតម្លៃកំណត់រចនាសម្ព័ន្ធដែលបង្ហាញនៅក្នុងផ្ទាំងព័ត៌មានលម្អិតភ្នាក់ងារ",
   step4StartService: "ជំហានទី៤: ចាប់ផ្តើមសេវាកម្ម",
   step5VerifyInstallation: "ជំហានទី៥: ផ្ទៀងផ្ទាត់ការដំឡើង",

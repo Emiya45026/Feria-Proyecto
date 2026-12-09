@@ -110,7 +110,7 @@ func buildMatrixHTML(plainText string) string {
 		}
 		sb.WriteString("</ul>")
 	}
-	sb.WriteString("<p><em>Alerta del Sistema CEJJAS Monitor</em></p>")
+	sb.WriteString("<p><em>Alerta del Sistema ViperIDS</em></p>")
 	return sb.String()
 }
 
@@ -146,7 +146,7 @@ func sendNtfy(config *AlertConfiguration, message string) error {
 	}
 
 	headers := map[string]string{
-		"Title":    "Alerta CEJJAS Monitor",
+		"Title":    "Alerta ViperIDS",
 		"Tags":     "monitoring",
 		"Priority": "default",
 	}
@@ -215,14 +215,14 @@ func sendNotifiarr(config *AlertConfiguration, message string) error {
 	payload := map[string]any{
 		"notification": map[string]any{
 			"update": false,
-			"name":   "Notificación automática de CEJJAS Monitor",
+			"name":   "Notificación automática de ViperIDS",
 		},
 		"discord": map[string]any{
 			"color": colorMap[severityOf(message)],
 			"text": map[string]any{
 				"title":       "Alerta de Servicio",
 				"description": message,
-				"footer":      "CEJJAS Monitor",
+				"footer":      "ViperIDS",
 			},
 			"ids": map[string]any{
 				"channel": channelID,

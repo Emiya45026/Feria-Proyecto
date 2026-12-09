@@ -24,7 +24,7 @@ const SystemSettingsTab: React.FC<SettingsTabProps> = ({ form, isEditing, settin
                   <Input 
                     {...field} 
                     disabled={!isEditing}
-                    placeholder="CEJJAS Monitor"
+                    placeholder="ViperIDS"
                     className="bg-background border-input text-foreground placeholder:text-muted-foreground disabled:bg-muted disabled:text-muted-foreground"
                     value={field.value || settings?.system_name || ''}
                   />

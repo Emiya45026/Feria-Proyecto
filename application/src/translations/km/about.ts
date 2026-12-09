@@ -2,8 +2,8 @@
 import { AboutTranslations } from '../types/about';
 
 export const aboutTranslations: AboutTranslations = {
-  aboutCejjasMonitor: "អំពី CEJJAS Monitor",
-  systemDescription: "CEJJAS Monitor គឺជាប្រព័ន្ធត្រួតពិនិត្យតាមពេលវេលាជាក់ស្តែងសម្រាប់ម៉ាស៊ីនមេ សេវាកម្មបណ្តាញ ទ្រព្យសម្បត្តិ IT និងការគ្រប់គ្រងឧបទ្ទវហេតុ។",
+  aboutCejjasMonitor: "អំពី ViperIDS",
+  systemDescription: "ViperIDS គឺជាប្រព័ន្ធត្រួតពិនិត្យតាមពេលវេលាជាក់ស្តែងសម្រាប់ម៉ាស៊ីនមេ សេវាកម្មបណ្តាញ ទ្រព្យសម្បត្តិ IT និងការគ្រប់គ្រងឧបទ្ទវហេតុ។",
   systemVersion: "កំណែប្រព័ន្ធ",
   license: "អាជ្ញាបណ្ណ",
   mitLicense: "អាជ្ញាបណ្ណ MIT",

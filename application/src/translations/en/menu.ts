@@ -4,6 +4,7 @@ import { MenuTranslations } from '../types/menu';
 export const menuTranslations: MenuTranslations = {
   uptimeMonitoring: "Uptime Monitoring",
   assetsCommand: "Assets & Devices",
+  topology3d: "3D Topology",
   downLowAnalyzer: "Down & Low Analyzer",
   directTools: "External Modules & Tools",
   instanceMonitoring: "Instance Monitoring",

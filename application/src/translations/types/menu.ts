@@ -2,6 +2,7 @@
 export interface MenuTranslations {
   uptimeMonitoring: string;
   assetsCommand?: string;
+  topology3d?: string;
   downLowAnalyzer?: string;
   directTools?: string;
   instanceMonitoring: string;

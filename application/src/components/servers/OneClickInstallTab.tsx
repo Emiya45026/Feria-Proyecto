@@ -30,7 +30,7 @@ export const OneClickInstallTab: React.FC<OneClickInstallTabProps> = ({
   const { t } = useLanguage();
 
   const getOneClickInstallCommand = () => {
-    return `# Ejecutar desde el directorio del proyecto CEJJAS Monitor
+    return `# Ejecutar desde el directorio del proyecto ViperIDS
 cd ./scripts
 chmod +x server-agent.sh
 SERVER_TOKEN="${serverToken}" \\

@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# CEJJAS Monitor — Instalador y Asistente Interactivo para Windows (PowerShell 5.1 y 7+)
+# ViperIDS — Instalador y Asistente Interactivo para Windows (PowerShell 5.1 y 7+)
 # Idiomas: Español / English
 # Opciones: Instalación completa | Comprobar instalación | Herramientas complementarias
 # ==============================================================================
@@ -215,7 +215,7 @@ function Resolve-RepoDirectory {
             Pop-Location
         }
     } else {
-        Write-Info "$(T 'Clonando CEJJAS Monitor en' 'Cloning CEJJAS Monitor into') $InstallDir..."
+        Write-Info "$(T 'Clonando ViperIDS en' 'Cloning ViperIDS into') $InstallDir..."
         & git -c http.sslBackend=openssl clone $RepoUrl $InstallDir
         if ($LASTEXITCODE -ne 0) {
             Invoke-Abort "$(T 'No se pudo clonar el repositorio' 'Failed to clone repository') $RepoUrl"
@@ -271,7 +271,7 @@ function Wait-CejjasHealth([int]$ListenPort, [int]$TimeoutSeconds = 45) {
     $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
     while ((Get-Date) -lt $deadline) {
         if (Test-HttpEndpoint -Url $healthUrl -TimeoutSec 2) {
-            Write-Ok (T "CEJJAS Monitor está saludable y respondiendo." "CEJJAS Monitor is healthy and responding.")
+            Write-Ok (T "ViperIDS está saludable y respondiendo." "ViperIDS is healthy and responding.")
             return $true
         }
         Start-Sleep -Seconds 1
@@ -285,15 +285,15 @@ function New-DesktopShortcut([string]$TargetExe, [string]$WorkingDir, [int]$List
     try {
         $desktop = [Environment]::GetFolderPath("Desktop")
         if (-not $desktop) { return }
-        $shortcutPath = Join-Path $desktop "CEJJAS Monitor.lnk"
+        $shortcutPath = Join-Path $desktop "ViperIDS.lnk"
         $shell = New-Object -ComObject WScript.Shell
         $shortcut = $shell.CreateShortcut($shortcutPath)
         $shortcut.TargetPath = $TargetExe
         $shortcut.WorkingDirectory = $WorkingDir
         $shortcut.Arguments = "--http=0.0.0.0:$ListenPort --engine-port=$EngPort"
-        $shortcut.Description = "CEJJAS Monitor - Plataforma de Monitoreo TI"
+        $shortcut.Description = "ViperIDS - Plataforma de Monitoreo TI"
         $shortcut.Save()
-        Write-Ok "$(T 'Acceso directo creado en el Escritorio:' 'Desktop shortcut created:') CEJJAS Monitor.lnk"
+        Write-Ok "$(T 'Acceso directo creado en el Escritorio:' 'Desktop shortcut created:') ViperIDS.lnk"
     } catch {
         Write-Warn "$(T 'No se pudo crear el acceso directo en el Escritorio:' 'Could not create Desktop shortcut:') $($_.Exception.Message)"
     }
@@ -305,7 +305,7 @@ function Deploy-DockerMode([string]$RootDir, [int]$ListenPort) {
     }
 
     Ensure-EnvFile -RootDir $RootDir -ListenPort $ListenPort
-    Write-Info (T "Construyendo e iniciando CEJJAS Monitor con Docker (imagen todo-en-uno, sin Node/Go locales)..." "Building and starting CEJJAS Monitor with Docker (all-in-one image, no local Node/Go)...")
+    Write-Info (T "Construyendo e iniciando ViperIDS con Docker (imagen todo-en-uno, sin Node/Go locales)..." "Building and starting ViperIDS with Docker (all-in-one image, no local Node/Go)...")
 
     $prevPort = $env:CEJJAS_PORT
     $env:CEJJAS_PORT = "$ListenPort"
@@ -330,7 +330,7 @@ function Deploy-DockerMode([string]$RootDir, [int]$ListenPort) {
     $lanIp = Get-LanIPv4
     Write-Host ""
     Write-Host "====================================================" -ForegroundColor White
-    Write-Host "  $(T 'CEJJAS Monitor desplegado con Docker en Windows' 'CEJJAS Monitor deployed with Docker on Windows')" -ForegroundColor Green
+    Write-Host "  $(T 'ViperIDS desplegado con Docker en Windows' 'ViperIDS deployed with Docker on Windows')" -ForegroundColor Green
     Write-Host "====================================================" -ForegroundColor White
     Write-Host "  $(T 'URL local' 'Local URL') : http://127.0.0.1:$ListenPort"
     Write-Host "  $(T 'URL red  ' 'LAN URL  ') : http://${lanIp}:$ListenPort"
@@ -457,7 +457,7 @@ function Deploy-NativeMode([string]$RootDir, [int]$ListenPort, [int]$EngPort) {
         $launchArgs = @("--http=0.0.0.0:$ListenPort", "--engine-port=$EngPort")
         if ($script:RunNoBrowser) { $launchArgs += "--no-browser" }
 
-        Write-Info "$(T 'Iniciando CEJJAS Monitor' 'Starting CEJJAS Monitor') ($launcherExe)..."
+        Write-Info "$(T 'Iniciando ViperIDS' 'Starting ViperIDS') ($launcherExe)..."
         Start-Process -FilePath $launcherExe -ArgumentList $launchArgs -WorkingDirectory $winDir -WindowStyle Minimized
         $null = Wait-CejjasHealth -ListenPort $ListenPort -TimeoutSeconds 45
     }
@@ -465,7 +465,7 @@ function Deploy-NativeMode([string]$RootDir, [int]$ListenPort, [int]$EngPort) {
     $lanIp = Get-LanIPv4
     Write-Host ""
     Write-Host "====================================================" -ForegroundColor White
-    Write-Host "  $(T 'CEJJAS Monitor instalado en modo nativo (Windows)' 'CEJJAS Monitor installed in native mode (Windows)')" -ForegroundColor Green
+    Write-Host "  $(T 'ViperIDS instalado en modo nativo (Windows)' 'ViperIDS installed in native mode (Windows)')" -ForegroundColor Green
     Write-Host "====================================================" -ForegroundColor White
     Write-Host "  $(T 'Ejecutable' 'Executable') : $launcherExe"
     Write-Host "  $(T 'URL local ' 'Local URL ') : http://127.0.0.1:$ListenPort"
@@ -512,14 +512,14 @@ function Invoke-FullInstall {
             $runMode = if ($mChoice -eq "1") { "Docker" } else { "Native" }
         }
 
-        $portIn = Read-UserInput -Prompt "$(T 'Puerto web/API para CEJJAS Monitor' 'Web/API port for CEJJAS Monitor') [$runPort]" -DefaultValue "$runPort"
+        $portIn = Read-UserInput -Prompt "$(T 'Puerto web/API para ViperIDS' 'Web/API port for ViperIDS') [$runPort]" -DefaultValue "$runPort"
         if ($portIn -match "^\d+$") {
             $runPort = [int]$portIn
         }
 
         if ($runMode -eq "Native") {
             if (-not $script:RunSkipShortcut) {
-                $createSc = Confirm-Yes "¿Crear acceso directo en el Escritorio (CEJJAS Monitor.lnk)?" "Create Desktop shortcut (CEJJAS Monitor.lnk)?" $true
+                $createSc = Confirm-Yes "¿Crear acceso directo en el Escritorio (ViperIDS.lnk)?" "Create Desktop shortcut (ViperIDS.lnk)?" $true
                 if (-not $createSc) { $script:RunSkipShortcut = $true }
             }
         }
@@ -550,7 +550,7 @@ function Invoke-FullInstall {
 function Invoke-CheckInstallation {
     Write-Host ""
     Write-Host "====================================================" -ForegroundColor White
-    Write-Host "  $(T 'Comprobación de Instalación — CEJJAS Monitor' 'Installation Check — CEJJAS Monitor')" -ForegroundColor Cyan
+    Write-Host "  $(T 'Comprobación de Instalación — ViperIDS' 'Installation Check — ViperIDS')" -ForegroundColor Cyan
     Write-Host "====================================================" -ForegroundColor White
     $arch = if ($env:PROCESSOR_ARCHITECTURE) { $env:PROCESSOR_ARCHITECTURE } else { "AMD64" }
     Write-Host "  $(T 'Sistema   ' 'System    ') : Windows ($arch) / PowerShell $($PSVersionTable.PSVersion)"
@@ -638,7 +638,7 @@ function Invoke-CheckInstallation {
 
     $lanIp = Get-LanIPv4
     if ($isUp) {
-        Write-Ok (T "CEJJAS Monitor RESPONDE correctamente" "CEJJAS Monitor is UP and responding")
+        Write-Ok (T "ViperIDS RESPONDE correctamente" "ViperIDS is UP and responding")
         if ($healthObj -and ($healthObj.engine_online -eq $true)) {
             Write-Ok (T "Motor de sondas (cejjas-engine): EN LÍNEA" "Probe engine (cejjas-engine): ONLINE")
         } else {
@@ -647,7 +647,7 @@ function Invoke-CheckInstallation {
         Write-Host "  $(T 'URL local' 'Local URL') : http://127.0.0.1:$checkPort"
         Write-Host "  $(T 'URL red  ' 'LAN URL  ') : http://${lanIp}:$checkPort"
     } else {
-        Write-Err "$(T 'CEJJAS Monitor no responde en el puerto' 'CEJJAS Monitor is not responding on port') $checkPort."
+        Write-Err "$(T 'ViperIDS no responde en el puerto' 'ViperIDS is not responding on port') $checkPort."
         if ($nativeReady) {
             Write-Host "  -> $(T 'Binarios compilados encontrados. Inícialo con:' 'Compiled binaries found. Start with:') $(Join-Path $winDir 'cejjas-monitor.exe')" -ForegroundColor DarkGray
         } else {
@@ -797,7 +797,7 @@ function Select-Language {
 
     Write-Host ""
     Write-Host "====================================================" -ForegroundColor White
-    Write-Host "  CEJJAS Monitor - Instalador / Installer (Windows)" -ForegroundColor Cyan
+    Write-Host "  ViperIDS - Instalador / Installer (Windows)" -ForegroundColor Cyan
     Write-Host "====================================================" -ForegroundColor White
     Write-Host "  1) Español"
     Write-Host "  2) English"
@@ -815,7 +815,7 @@ function Start-InteractiveMenu {
     while ($true) {
         Write-Host ""
         Write-Host "====================================================" -ForegroundColor White
-        Write-Host "  CEJJAS Monitor - $(T 'Menú Principal' 'Main Menu')" -ForegroundColor Cyan
+        Write-Host "  ViperIDS - $(T 'Menú Principal' 'Main Menu')" -ForegroundColor Cyan
         Write-Host "  Windows / PowerShell $($PSVersionTable.PSVersion)" -ForegroundColor DarkGray
         Write-Host "====================================================" -ForegroundColor White
         Write-Host "  1) $(T 'Instalación completa (Docker o Nativo)' 'Full installation (Docker or Native)')"

@@ -26,6 +26,7 @@ import PublicStatusPage from './pages/PublicStatusPage';
 import { ProtectedRoute } from './components/auth/ProtectedRoute';
 import ServerDetail from './pages/ServerDetail';
 import AssetsCommandCenter from './pages/AssetsCommandCenter';
+import Topology3D from './pages/Topology3D';
 import DownLowAnalyzer from './pages/DownLowAnalyzer';
 import SecurityTools from './pages/SecurityTools';
 import Reports from './pages/Reports';
@@ -56,6 +57,7 @@ function App() {
                   <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
                   <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                   <Route path="/assets" element={<ProtectedRoute><AssetsCommandCenter /></ProtectedRoute>} />
+                  <Route path="/topology" element={<ProtectedRoute><Topology3D /></ProtectedRoute>} />
                   <Route path="/analyzer" element={<ProtectedRoute><DownLowAnalyzer /></ProtectedRoute>} />
                   <Route path="/tools" element={<ProtectedRoute><SecurityTools /></ProtectedRoute>} />
                   <Route path="/instance-monitoring" element={<ProtectedRoute><InstanceMonitoring /></ProtectedRoute>} />

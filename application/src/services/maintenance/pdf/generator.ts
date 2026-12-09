@@ -31,7 +31,7 @@ export const generatePdf = async (maintenance: MaintenanceItem): Promise<string>
       title: maintenance.title || `Maintenance Report #${maintenance.id}`,
       subject: 'Scheduled Maintenance Report',
       author: 'Cesar Valenzuela',
-      creator: 'CEJJAS Monitor — Cesar Valenzuela',
+      creator: 'Viper / ViperIDS — Cesar Valenzuela',
     });
     
     // Add header with title and metadata

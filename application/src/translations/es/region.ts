@@ -63,7 +63,7 @@ export const regionTranslations: RegionTranslations = {
   downloadArm64Notice: "✅ Si usas arquitectura arm64, descarga este paquete.",
   step2InstallPackage: "Paso 2: Instalar Paquete",
   step3ConfigureAgent: "Paso 3: Configurar Agente",
-  copySampleConfiguration: "Configura las variables de entorno POCKETBASE_URL, AGENT_TOKEN, AGENT_ID, REGION_NAME y AGENT_IP para el agente regional CEJJAS Monitor",
+  copySampleConfiguration: "Configura las variables de entorno POCKETBASE_URL, AGENT_TOKEN, AGENT_ID, REGION_NAME y AGENT_IP para el agente regional ViperIDS",
   addConfigurationValues: "Agrega los valores mostrados en la pestaña Detalles del Agente",
   step4StartService: "Paso 4: Iniciar Servicio",
   step5VerifyInstallation: "Paso 5: Verificar Instalación",

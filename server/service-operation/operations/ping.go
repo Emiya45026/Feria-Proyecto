@@ -24,11 +24,32 @@ func NewPingOperation(timeout time.Duration) *PingOperation {
 	return &PingOperation{timeout: timeout}
 }
 
-func (p *PingOperation) Execute(host string, count int) (*types.OperationResult, error) {
-	// Validate host/IP
+func validatePingHost(raw string) (string, error) {
+	host := strings.TrimSpace(raw)
 	if host == "" {
-		return nil, fmt.Errorf("host cannot be empty")
+		return "", fmt.Errorf("host cannot be empty")
 	}
+	if len(host) > 253 {
+		return "", fmt.Errorf("host exceeds maximum length")
+	}
+	if strings.HasPrefix(host, "-") {
+		return "", fmt.Errorf("host cannot start with '-'")
+	}
+	if reUnsafePingHost.MatchString(host) {
+		return "", fmt.Errorf("host contains disallowed characters")
+	}
+	if net.ParseIP(strings.Trim(host, "[]")) == nil && !reSafePingHost.MatchString(host) {
+		return "", fmt.Errorf("invalid host format")
+	}
+	return strings.Trim(host, "[]"), nil
+}
+
+func (p *PingOperation) Execute(host string, count int) (*types.OperationResult, error) {
+	cleanHost, err := validatePingHost(host)
+	if err != nil {
+		return nil, err
+	}
+	host = cleanHost
 
 	// Always try system ping first for better reliability
 	result, err := p.executeSystemPing(host, count)
@@ -52,6 +73,9 @@ func (p *PingOperation) Execute(host string, count int) (*types.OperationResult,
 }
 
 var (
+	reSafePingHost   = regexp.MustCompile(`^[a-zA-Z0-9](?:[a-zA-Z0-9.-]{0,251}[a-zA-Z0-9])?$`)
+	reUnsafePingHost = regexp.MustCompile("[\x00-\x1f\x7f;&|`$<>\"'\\\\\\s]")
+
 	// Matches RTT tokens across English, Spanish, Portuguese, French, German, Italian, Dutch, Polish, etc.
 	// Explicitly supports Windows Spanish "tiempo<1m" (missing trailing "s") as well as "time=14.2 ms", "tiempo=14ms", "time<1ms".
 	rePingLineRTT = regexp.MustCompile(`(?i)\b(?:time|tiempo|tempo|temps|zeit|durata|tijd|czas)\s*([<=])\s*([\d.,]+)\s*ms?\b`)
@@ -89,19 +113,19 @@ func (p *PingOperation) executeSystemPing(host string, count int) (*types.Operat
 
 	switch runtime.GOOS {
 	case "linux":
-		// Linux ping: -c count -W timeout_in_seconds
-		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds), host)
+		// Linux ping: -c count -W timeout_in_seconds -- host
+		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds), "--", host)
 		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	case "darwin":
-		// macOS ping: -c count -W timeout_in_milliseconds
-		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds*1000), host)
+		// macOS ping: -c count -W timeout_in_milliseconds -- host
+		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds*1000), "--", host)
 		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	case "windows":
-		// Windows ping: -n count -w timeout_in_milliseconds
+		// Windows ping: -n count -w timeout_in_milliseconds host
 		cmd = exec.Command("ping", "-n", fmt.Sprintf("%d", count), "-w", fmt.Sprintf("%d", timeoutSeconds*1000), host)
 	default:
 		// Default to Linux-style
-		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds), host)
+		cmd = exec.Command("ping", "-c", fmt.Sprintf("%d", count), "-W", fmt.Sprintf("%d", timeoutSeconds), "--", host)
 		cmd.Env = append(os.Environ(), "LC_ALL=C", "LANG=C")
 	}
 

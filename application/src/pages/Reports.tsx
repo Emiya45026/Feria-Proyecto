@@ -219,7 +219,7 @@ const Reports: React.FC = () => {
                   variant="outline"
                   className="font-mono text-[10px] border-border text-muted-foreground bg-secondary"
                 >
-                  CEJJAS Monitor
+                  ViperIDS
                 </Badge>
               </div>
               <p className="text-sm text-muted-foreground mt-1">

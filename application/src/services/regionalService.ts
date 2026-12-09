@@ -89,11 +89,11 @@ export const regionalService = {
   generateAutomaticInstallScript(token: string, agentId: string, apiEndpoint: string, agentIp: string, regionName: string): string {
     return `#!/bin/bash
 
-# CEJJAS Monitor Regional Agent - Automatic Installation Script
+# ViperIDS Regional Agent - Automatic Installation Script
 # Generated on: $(date)
-# This script will configure and install the CEJJAS Monitor regional agent
+# This script will configure and install the ViperIDS regional agent
 
-echo "🚀 CEJJAS Monitor Regional Agent - Automatic Installation"
+echo "🚀 ViperIDS Regional Agent - Automatic Installation"
 echo "=============================================================="
 echo ""
 
@@ -361,7 +361,7 @@ echo "   View logs: sudo journalctl -u $SERVICE_NAME -f"
 echo "   Restart: sudo systemctl restart $SERVICE_NAME"
 echo "   Stop: sudo systemctl stop $SERVICE_NAME"
 echo ""
-echo "✨ The agent is now monitoring and reporting to your CEJJAS Monitor dashboard!"
+echo "✨ The agent is now monitoring and reporting to your ViperIDS dashboard!"
 `;
   }
 };

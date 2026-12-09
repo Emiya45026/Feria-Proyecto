@@ -25,6 +25,7 @@ export interface BusinessAsset {
   ip_address: string;
   mac_address?: string;
   os_firmware?: string;
+  hardware_model?: string;
   warranty_expiry?: string;
   criticality: AssetCriticality;
   linked_server_id?: string;

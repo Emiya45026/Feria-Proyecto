@@ -113,7 +113,7 @@ const Login = () => {
         <div className="bg-[#39392F] text-[#FAF9F5] px-6 py-6 border-b border-border">
           <div className="flex items-center justify-between mb-4">
             <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#DCCEC1]">
-              CEJJAS MONITOR • CONSOLA TI
+              VIPER / VIPERIDS • CONSOLA TI
             </span>
             <span className="font-mono text-[10px] text-[#B6AEAB]">v1.0</span>
           </div>
@@ -206,8 +206,8 @@ const Login = () => {
       <div className="mt-6 text-center text-[11px] font-mono text-muted-foreground">
         <span>
           {isEs
-            ? "CEJJAS Monitor — Plataforma de Infraestructura y Seguridad de Red"
-            : "CEJJAS Monitor — Infrastructure & Network Security Platform"}
+            ? "Viper / ViperIDS — Plataforma de Infraestructura y Seguridad de Red"
+            : "Viper / ViperIDS — Infrastructure & Network Security Platform"}
         </span>
       </div>
 

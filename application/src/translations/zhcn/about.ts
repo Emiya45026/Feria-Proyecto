@@ -2,8 +2,8 @@
 import { AboutTranslations } from '../types/about';
 
 export const aboutTranslations: AboutTranslations = {
-  aboutCejjasMonitor: "关于 CEJJAS Monitor",
-  systemDescription: "CEJJAS Monitor 是面向服务器、网络服务、IT 资产与事件响应的企业级实时监控平台。",
+  aboutCejjasMonitor: "关于 ViperIDS",
+  systemDescription: "ViperIDS 是面向服务器、网络服务、IT 资产与事件响应的企业级实时监控平台。",
   systemVersion: "系统版本",
   license: "许可证",
   mitLicense: "MIT 许可证",

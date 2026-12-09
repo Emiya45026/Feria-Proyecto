@@ -111,3 +111,19 @@ rtt min/avg/max/mdev = 12,400/13,000/13,600/0,600 ms
 		t.Fatalf("expected 13ms AvgRTT from summary, got %v", resES.AvgRTT)
 	}
 }
+
+func TestValidatePingHostBlocksFlagAndShellInjection(t *testing.T) {
+	valid := []string{"127.0.0.1", "192.168.53.62", "::1", "app.example.com"}
+	for _, h := range valid {
+		if _, err := validatePingHost(h); err != nil {
+			t.Errorf("validatePingHost(%q) unexpected error: %v", h, err)
+		}
+	}
+
+	invalid := []string{"", "-f", "-c 9999", "127.0.0.1; id", "127.0.0.1 && whoami", "host`id`", "host$(id)"}
+	for _, bad := range invalid {
+		if got, err := validatePingHost(bad); err == nil {
+			t.Errorf("validatePingHost(%q) succeeded with %q; expected rejection", bad, got)
+		}
+	}
+}

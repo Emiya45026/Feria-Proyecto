@@ -12,7 +12,7 @@ export const loginTranslations: LoginTranslations = {
   signIn: "Iniciar sesión",
   signingIn: "Autenticando...",
   loginSuccessful: "Acceso concedido",
-  loginSuccessMessage: "Has iniciado sesión correctamente en CEJJAS Monitor.",
+  loginSuccessMessage: "Has iniciado sesión correctamente en ViperIDS.",
   loginFailed: "Error de acceso",
   authenticationFailed: "Falló la autenticación",
   invalidCredentials: "Correo o contraseña inválidos",

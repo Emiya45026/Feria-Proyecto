@@ -52,7 +52,7 @@ export const generatePdf = async (incident: IncidentItem): Promise<string> => {
       title: title,
       subject: 'Incident Report',
       author: 'Cesar Valenzuela',
-      creator: 'CEJJAS Monitor — Cesar Valenzuela',
+      creator: 'Viper / ViperIDS — Cesar Valenzuela',
     });
     
     // Add header section

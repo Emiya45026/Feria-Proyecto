@@ -13,15 +13,15 @@ export const SidebarHeader: React.FC<SidebarHeaderProps> = ({ collapsed }) => {
     >
       <div className="flex items-center min-w-0 gap-2.5">
         <div className="h-8 w-8 rounded-sm bg-primary text-primary-foreground flex items-center justify-center shrink-0 font-display font-semibold text-base tracking-tight">
-          C
+          V
         </div>
         {!collapsed && (
           <div className="min-w-0 leading-tight">
             <h1 className="text-lg font-display font-semibold tracking-tight text-foreground truncate">
-              CEJJAS Monitor
+              ViperIDS
             </h1>
             <span className="block text-[10px] font-mono uppercase tracking-[0.14em] text-muted-foreground">
-              INFRAESTRUCTURA • TI
+              VIPER • INFRAESTRUCTURA
             </span>
           </div>
         )}

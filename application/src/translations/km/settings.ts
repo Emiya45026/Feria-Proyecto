@@ -120,7 +120,7 @@ descriptionChannelsServices: "កំណត់រចនាសម្ព័ន្�
   // smtpPassword: "លេខសម្ងាត់ SMTP",
   smtpPasswordDesc: "លេខសម្ងាត់សម្រាប់ការផ្ទៀងផ្ទាត់ជាមួយម៉ាស៊ីនបម្រើ SMTP",
   ntfyEndpoint: "ចំណុចបញ្ចប់ NTFY",
-  ntfyEndpointDesc: "URL នៃចំណុចបញ្ចប់ NTFY រួមទាំងប្រធានបទរបស់អ្នក (ឧ. https://ntfy.sh/cejjas-monitor)",
+  ntfyEndpointDesc: "URL នៃចំណុចបញ្ចប់ NTFY រួមទាំងប្រធានបទរបស់អ្នក (ឧ. https://ntfy.sh/viperids)",
   apiToken: "លេខសម្គាល់ API",
   apiTokenOptional: "លេខសម្គាល់ API (ជាជម្រើស)",
   apiTokenDesc: "លេខសម្គាល់ API ជាជម្រើសសម្រាប់ការផ្ទៀងផ្ទាត់ជាមួយម៉ាស៊ីនបម្រើ NTFY",

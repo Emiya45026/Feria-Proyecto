@@ -1388,8 +1388,8 @@ export const AIChatDrawer: React.FC = () => {
                           ? "Consultando el entorno y traduciendo a lenguaje ejecutivo..."
                           : "Reading environment status and drafting executive summary..."
                         : isEs
-                        ? "Analizando telemetría de CEJJAS y preparando solución técnica..."
-                        : "Inspecting live CEJJAS telemetry and drafting technical guidance..."}
+                        ? "Analizando telemetría de ViperIDS y preparando solución técnica..."
+                        : "Inspecting live ViperIDS telemetry and drafting technical guidance..."}
                     </span>
                   </div>
                 )}
@@ -1510,8 +1510,8 @@ export const AIChatDrawer: React.FC = () => {
                       ? "Guardado automáticamente · Puedes retomarlo luego"
                       : "Auto-saved · Resume anytime"
                     : isEs
-                    ? "Telemetría en vivo CEJJAS · Se guardará en tu historial"
-                    : "Live CEJJAS telemetry · Saved to your history"}
+                    ? "Telemetría en vivo ViperIDS · Se guardará en tu historial"
+                    : "Live ViperIDS telemetry · Saved to your history"}
                 </span>
                 <span className="hidden sm:inline shrink-0">
                   {isEs ? "Enter enviar · Shift+Enter salto" : "Enter send · Shift+Enter newline"}

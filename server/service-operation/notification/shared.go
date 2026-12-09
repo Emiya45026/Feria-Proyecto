@@ -156,12 +156,18 @@ func parseNotificationIDs(notificationID string) []string {
 
 func fetchPocketBaseRecord[T any](pbClient *pocketbase.PocketBaseClient, collection, recordID string) (*T, error) {
 	url := fmt.Sprintf("%s/api/collections/%s/records/%s", pbClient.GetBaseURL(), collection, recordID)
-	status, body, err := sendHTTPRequest(http.MethodGet, url, "", nil, nil, nil)
+	resp, err := pbClient.GetHTTPClient().Get(url)
 	if err != nil {
 		return nil, err
 	}
-	if status != http.StatusOK {
-		return nil, fmt.Errorf("failed to fetch %s/%s, status: %d", collection, recordID, status)
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 512*1024))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("failed to fetch %s/%s, status: %d", collection, recordID, resp.StatusCode)
 	}
 	var out T
 	if err := json.Unmarshal(body, &out); err != nil {

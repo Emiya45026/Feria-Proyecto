@@ -15,6 +15,7 @@ services:
     environment:
       - PB_PUBLIC_DIR=/app/pb_public
       - CEJJAS_ENGINE_URL=http://cejjas-engine:8091
+      - CEJJAS_ENGINE_TOKEN=${CEJJAS_ENGINE_TOKEN:-}
       - CEJJAS_ADMIN_EMAIL=${CEJJAS_ADMIN_EMAIL:-admin@admin.com}
       - CEJJAS_ADMIN_PASSWORD=${CEJJAS_ADMIN_PASSWORD:-admin}
       - DEEPSEEK_API_KEY=${DEEPSEEK_API_KEY:-}
@@ -42,7 +43,11 @@ services:
     expose:
       - "8091"
     environment:
+      - BIND_ADDR=0.0.0.0
       - PORT=8091
+      - CEJJAS_ENGINE_TOKEN=${CEJJAS_ENGINE_TOKEN:-}
+      - CEJJAS_ADMIN_EMAIL=${CEJJAS_ADMIN_EMAIL:-admin@admin.com}
+      - CEJJAS_ADMIN_PASSWORD=${CEJJAS_ADMIN_PASSWORD:-admin}
       - POCKETBASE_ENABLED=true
       - POCKETBASE_URL=http://cejjas-monitor:8090
       - ENABLE_LOGGING=true

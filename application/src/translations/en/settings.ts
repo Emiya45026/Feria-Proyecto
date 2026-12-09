@@ -120,7 +120,7 @@ export const settingsTranslations: SettingsTranslations = {
   // smtpPassword: "SMTP Password",
   smtpPasswordDesc: "Password for authenticating with the SMTP server",
   ntfyEndpoint: "NTFY Endpoint",
-  ntfyEndpointDesc: "The NTFY endpoint URL including your topic (e.g., https://ntfy.sh/cejjas-monitor)",
+  ntfyEndpointDesc: "The NTFY endpoint URL including your topic (e.g., https://ntfy.sh/viperids)",
   apiToken: "API Token",
   apiTokenOptional: "API Token (Optional)",
   apiTokenDesc: "Optional API token for authentication with NTFY server",

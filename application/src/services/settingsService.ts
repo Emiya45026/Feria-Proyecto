@@ -60,7 +60,11 @@ export const settingsService = {
       const data = await response.json();
       return {
         ...data,
-        system_name: data?.meta?.appName || data?.system_name || 'CEJJAS Monitor',
+        system_name: data?.meta?.appName && data.meta.appName !== 'CEJJAS Monitor'
+          ? data.meta.appName
+          : data?.system_name && data.system_name !== 'CEJJAS Monitor'
+            ? data.system_name
+            : 'ViperIDS',
       };
     } catch (error) {
       console.error("Failed to fetch general settings:", error);
@@ -85,7 +89,7 @@ export const settingsService = {
       const result = await response.json();
       return {
         ...result,
-        system_name: result?.meta?.appName || system_name || 'CEJJAS Monitor',
+        system_name: result?.meta?.appName || system_name || 'ViperIDS',
       };
     } catch (error) {
       console.error("Failed to update general settings:", error);

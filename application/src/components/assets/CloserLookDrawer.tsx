@@ -232,8 +232,8 @@ export const CloserLookDrawer: React.FC<CloserLookDrawerProps> = ({
       await incidentService.createIncident({
         title: `[${badgeStyle.text}] ${titleTarget}`,
         description: isEs
-          ? `Diagnosticado vía CEJJAS Inspección Profunda.\nMotivos:\n- ${health.reasons.join("\n- ")}`
-          : `Diagnosed via CEJJAS Closer Look.\nReasons:\n- ${health.reasons.join("\n- ")}`,
+          ? `Diagnosticado vía ViperIDS Inspección Profunda.\nMotivos:\n- ${health.reasons.join("\n- ")}`
+          : `Diagnosed via ViperIDS Closer Look.\nReasons:\n- ${health.reasons.join("\n- ")}`,
         status: "investigating",
         impact: health.status === "down" ? "major" : "minor",
         affected_systems: titleTarget,
@@ -627,8 +627,8 @@ export const CloserLookDrawer: React.FC<CloserLookDrawerProps> = ({
               </h3>
               <p className="text-xs text-muted-foreground mt-0.5">
                 {isEs
-                  ? "Ejecuta sondas reales a nivel de sistema desde el motor CEJJAS (`service-operation`)."
-                  : "Executes real OS-level probes from CEJJAS Engine (`service-operation`)."}
+                  ? "Ejecuta sondas reales a nivel de sistema desde el motor ViperIDS (`service-operation`)."
+                  : "Executes real OS-level probes from ViperIDS Engine (`service-operation`)."}
               </p>
             </div>
 

@@ -1,5 +1,5 @@
 
-import { Globe, Boxes, Layers, Calendar, BarChart2, LineChart, MapPin, Settings, User, Bell, Database, Info, BookOpen, Cpu, Activity, Radar } from "lucide-react";
+import { Globe, Boxes, Layers, Calendar, BarChart2, LineChart, MapPin, Settings, User, Bell, Database, Info, BookOpen, Cpu, Activity, Radar, Network } from "lucide-react";
 
 export const mainMenuItems = [
   {
@@ -16,6 +16,14 @@ export const mainMenuItems = [
     icon: Cpu,
     translationKey: 'assetsCommand',
     color: 'text-cyan-400',
+    hasNavigation: true
+  },
+  {
+    id: 'topology-3d',
+    path: '/topology',
+    icon: Network,
+    translationKey: 'topology3d',
+    color: 'text-emerald-400',
     hasNavigation: true
   },
   {

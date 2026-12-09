@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Eye,
   GitBranch,
+  Network,
   Play,
   Radio,
   RefreshCw,
@@ -365,8 +366,8 @@ const DownLowAnalyzer: React.FC = () => {
       await incidentService.createIncident({
         title: `[${statusLabel}] ${item.title}`,
         description: isEs
-          ? `Analizado en CEJJAS Analizador de Fallos.\nMotivos:\n- ${item.reasons.join("\n- ")}`
-          : `Analyzed in CEJJAS Down & Low Analyzer.\nReasons:\n- ${item.reasons.join("\n- ")}`,
+          ? `Analizado en ViperIDS Analizador de Fallos.\nMotivos:\n- ${item.reasons.join("\n- ")}`
+          : `Analyzed in ViperIDS Down & Low Analyzer.\nReasons:\n- ${item.reasons.join("\n- ")}`,
         status: "investigating",
         impact: item.status === "down" ? "major" : "minor",
         affected_systems:
@@ -692,6 +693,16 @@ const DownLowAnalyzer: React.FC = () => {
                         </CardTitle>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() =>
+                            navigate(`/topology?focus=${encodeURIComponent(selectedItem.key)}`)
+                          }
+                        >
+                          <Network className="h-3.5 w-3.5 mr-1.5" />
+                          {isEs ? "Ver en 3D" : "View in 3D"}
+                        </Button>
                         <Button
                           size="sm"
                           variant="outline"

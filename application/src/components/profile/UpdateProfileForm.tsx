@@ -172,7 +172,7 @@ export function UpdateProfileForm({ user }: UpdateProfileFormProps) {
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input type="email" placeholder="usuario@cejjas.local" {...field} />
+                <Input type="email" placeholder="usuario@viperids.local" {...field} />
               </FormControl>
               <FormMessage />
               {field.value !== user.email && (

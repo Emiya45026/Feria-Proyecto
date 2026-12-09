@@ -104,12 +104,12 @@ func TestEmailAndPlaceholders(t *testing.T) {
 		t.Fatalf("unexpected placeholder expansion: %q", msg)
 	}
 
-	subj := createEmailSubject("CEJJAS Monitor", "critical")
-	if !strings.Contains(subj, "CEJJAS Monitor") || !strings.Contains(subj, "CRITICAL") {
+	subj := createEmailSubject("ViperIDS", "critical")
+	if !strings.Contains(subj, "ViperIDS") || !strings.Contains(subj, "CRITICAL") {
 		t.Fatalf("unexpected subject: %q", subj)
 	}
 	htmlBody := createHTMLEmailBody("Service: API\nStatus: DOWN", "critical")
-	if !strings.Contains(htmlBody, "CEJJAS Monitor") || !strings.Contains(htmlBody, "<strong>Service:</strong>") {
+	if !strings.Contains(htmlBody, "ViperIDS") || !strings.Contains(htmlBody, "<strong>Service:</strong>") {
 		t.Fatalf("unexpected HTML email body")
 	}
 }

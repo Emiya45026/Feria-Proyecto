@@ -114,7 +114,7 @@ func (spc *ServerPocketBaseClient) GetServerThreshold(thresholdID string) (*Serv
 	}
 
 	reqURL := fmt.Sprintf("%s/api/collections/server_threshold_templates/records/%s", spc.client.GetBaseURL(), thresholdID)
-	resp, err := http.Get(reqURL)
+	resp, err := spc.client.GetHTTPClient().Get(reqURL)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +133,7 @@ func (spc *ServerPocketBaseClient) GetServerThreshold(thresholdID string) (*Serv
 
 func (spc *ServerPocketBaseClient) GetAllServers() ([]Server, error) {
 	reqURL := fmt.Sprintf("%s/api/collections/servers/records?perPage=500", spc.client.GetBaseURL())
-	resp, err := http.Get(reqURL)
+	resp, err := spc.client.GetHTTPClient().Get(reqURL)
 	if err != nil {
 		return nil, err
 	}
@@ -158,7 +158,7 @@ func (spc *ServerPocketBaseClient) GetLatestServerMetrics(serverID string, timeo
 	requestURL := fmt.Sprintf("%s/api/collections/server_metrics/records?filter=%s&sort=-created&perPage=1",
 		spc.client.GetBaseURL(), url.QueryEscape(filter))
 
-	resp, err := http.Get(requestURL)
+	resp, err := spc.client.GetHTTPClient().Get(requestURL)
 	if err != nil {
 		return nil, err
 	}
@@ -202,8 +202,7 @@ func (spc *ServerPocketBaseClient) UpdateServerStatus(serverID string, status st
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	httpClient := &http.Client{Timeout: 10 * time.Second}
-	resp, err := httpClient.Do(req)
+	resp, err := spc.client.GetHTTPClient().Do(req)
 	if err != nil {
 		return err
 	}

@@ -64,7 +64,7 @@ func sendDiscord(config *AlertConfiguration, message string) error {
 		Color:     colorMap[severityOf(title)],
 		Timestamp: time.Now().Format(time.RFC3339),
 		Fields:    fields,
-		Footer:    &discordEmbedFooter{Text: "Alerta CEJJAS Monitor"},
+		Footer:    &discordEmbedFooter{Text: "Alerta ViperIDS"},
 	}
 	if len(fields) == 0 && len(lines) > 0 {
 		embed.Description = strings.Join(lines, "\n")

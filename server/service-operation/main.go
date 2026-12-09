@@ -1,10 +1,12 @@
 package main
 
 import (
+	"crypto/subtle"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -72,14 +74,28 @@ func main() {
 
 	handler := handlers.NewOperationHandler(cfg, pbClient)
 
+	requireEngineToken := func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if cfg.EngineToken != "" {
+				got := strings.TrimSpace(r.Header.Get("X-CEJJAS-Engine-Token"))
+				if subtle.ConstantTimeCompare([]byte(got), []byte(cfg.EngineToken)) != 1 {
+					http.Error(w, "Unauthorized", http.StatusUnauthorized)
+					return
+				}
+			}
+			next(w, r)
+		}
+	}
+
 	router := mux.NewRouter()
-	router.HandleFunc("/operation", handler.HandleOperation).Methods("POST")
-	router.HandleFunc("/operation/quick", handler.HandleQuickOperation).Methods("GET")
-	router.HandleFunc("/ping", handler.HandleOperation).Methods("POST")
-	router.HandleFunc("/ping/quick", handler.HandleQuickOperation).Methods("GET")
+	router.HandleFunc("/operation", requireEngineToken(handler.HandleOperation)).Methods("POST")
+	router.HandleFunc("/operation/quick", requireEngineToken(handler.HandleQuickOperation)).Methods("GET")
+	router.HandleFunc("/ping", requireEngineToken(handler.HandleOperation)).Methods("POST")
+	router.HandleFunc("/ping/quick", requireEngineToken(handler.HandleQuickOperation)).Methods("GET")
 	router.HandleFunc("/health", handler.HandleHealth).Methods("GET")
 
-	log.Printf("CEJJAS Monitor engine listening on port %s", cfg.Port)
+	listenAddr := cfg.BindAddr + ":" + cfg.Port
+	log.Printf("CEJJAS Monitor engine listening on %s", listenAddr)
 	if pbClient != nil {
 		log.Printf("Backend integration enabled at %s", pbClient.GetBaseURL())
 	}
@@ -114,7 +130,7 @@ func main() {
 		os.Exit(0)
 	}()
 
-	if err := http.ListenAndServe(":"+cfg.Port, router); err != nil {
+	if err := http.ListenAndServe(listenAddr, router); err != nil {
 		log.Fatal("failed to start HTTP server:", err)
 	}
 }

@@ -1,8 +1,8 @@
-# Feria-Proyecto — CEJJAS Monitor
+# Feria-Proyecto — Viper / ViperIDS
 
 Proyecto Feria de Ingeniería 2026 — **Ganaremos**
 
-Plataforma de monitoreo de infraestructura TI, activos, sondas de red en vivo, **Módulos y Herramientas Externas** (**Nmap · Nuclei · Prometheus + Blackbox**) y Asistente IA con roles (**Ejecutivo / Técnico TI**).
+Plataforma de monitoreo de infraestructura TI, **Topología 3D interactiva (Three.js)**, inventario de activos, sondas de red en vivo, **Módulos y Herramientas Externas** (**Nmap · Nuclei · Prometheus + Blackbox**) y Asistente IA con roles (**Ejecutivo / Técnico TI**).
 
 ---
 

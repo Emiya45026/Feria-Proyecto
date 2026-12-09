@@ -72,7 +72,7 @@ const MailSettingsTab: React.FC<MailSettingsTabProps> = ({
                 <Input 
                   {...field} 
                   disabled={!isEditing}
-                  placeholder="CEJJAS Monitor"
+                  placeholder="ViperIDS"
                 />
               </FormControl>
             </FormItem>
