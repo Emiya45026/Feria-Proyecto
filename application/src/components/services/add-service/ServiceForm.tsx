@@ -10,6 +10,7 @@ import { ServiceConfigFields } from "./ServiceConfigFields";
 import { ServiceNotificationFields } from "./ServiceNotificationFields";
 import { ServiceFormActions } from "./ServiceFormActions";
 import { serviceService } from "@/services/serviceService";
+import { invalidateInventoryQueries } from "@/services/assetService";
 import { Service } from "@/types/service.types";
 import { ServiceRegionalFields } from "./ServiceRegionalFields";
 import { getServiceFormDefaults, mapServiceToFormData, mapFormDataToServiceData } from "./serviceFormUtils";
@@ -89,8 +90,8 @@ export function ServiceForm({
         return undefined;
       });
       
-      // Invalidate and refetch services query
-      await queryClient.invalidateQueries({ queryKey: ["services"] });
+      // Invalidate and refetch services + topology inventory queries
+      await invalidateInventoryQueries(queryClient);
       await queryClient.refetchQueries({ queryKey: ["services"] });
 
       onSuccess();

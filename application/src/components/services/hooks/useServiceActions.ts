@@ -5,6 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { pb } from "@/lib/pocketbase";
 import { Service } from "@/types/service.types";
 import { serviceService } from "@/services/serviceService";
+import { invalidateInventoryQueries } from "@/services/assetService";
 import { recordMuteStatusChange } from "@/services/monitoring/utils/notificationUtils";
 
 export function useServiceActions(initialServices: Service[]) {
@@ -58,8 +59,8 @@ export function useServiceActions(initialServices: Service[]) {
         });
       }
       
-      // Invalidate the services query to trigger a refetch
-      queryClient.invalidateQueries({ queryKey: ["services"] });
+      // Invalidate the services + topology queries to trigger a refetch
+      await invalidateInventoryQueries(queryClient);
     } catch (error) {
       console.error("Error updating service status:", error);
       toast({
@@ -109,8 +110,8 @@ export function useServiceActions(initialServices: Service[]) {
       const updatedServices = services.filter(s => s.id !== selectedService.id);
       setServices(updatedServices);
       
-      // Invalidate the services query to trigger a refetch
-      queryClient.invalidateQueries({ queryKey: ["services"] });
+      // Invalidate the services + topology queries to trigger a refetch
+      await invalidateInventoryQueries(queryClient);
       
       setSelectedService(null);
     } catch (error) {
@@ -159,7 +160,7 @@ export function useServiceActions(initialServices: Service[]) {
       
       // Immediately invalidate the services query to trigger a refetch
       // This ensures our local state matches the database state
-      await queryClient.invalidateQueries({ queryKey: ["services"] });
+      await invalidateInventoryQueries(queryClient);
       
     } catch (error) {
       

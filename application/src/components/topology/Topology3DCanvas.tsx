@@ -1037,16 +1037,19 @@ const Topology3DCanvas: React.FC<Topology3DCanvasProps> = ({
     engine.requestRender();
   }, [graph, theme, selectedNodeId, showLabels]);
 
-  // 4. Auto-fit camera on initial graph load or reset
+  // 4. Auto-fit camera on initial graph load or when switching Demo <-> Live
   const hasFittedOnceRef = useRef(false);
+  const lastModeRef = useRef<boolean | null>(null);
   useEffect(() => {
     const engine = engineRef.current;
     if (!engine || graph.nodes.length === 0) return;
-    if (!hasFittedOnceRef.current) {
+    if (!hasFittedOnceRef.current || lastModeRef.current !== graph.isDemo) {
+      const immediate = !hasFittedOnceRef.current;
       hasFittedOnceRef.current = true;
-      engine.fitCameraToGraph(true);
+      lastModeRef.current = graph.isDemo;
+      engine.fitCameraToGraph(immediate);
     }
-  }, [graph.nodes.length]);
+  }, [graph.nodes.length, graph.isDemo]);
 
   useEffect(() => {
     const engine = engineRef.current;

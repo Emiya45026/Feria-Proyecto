@@ -14,6 +14,7 @@ import { EditSSLCertificateForm } from "./EditSSLCertificateForm";
 import type { AddSSLCertificateDto, SSLCertificate } from "@/types/ssl.types";
 import { pb } from "@/lib/pocketbase";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { invalidateInventoryQueries } from "@/services/assetService";
 
 export const SSLDomainContent = () => {
   const { t } = useLanguage();
@@ -44,7 +45,7 @@ export const SSLDomainContent = () => {
   const addMutation = useMutation({
     mutationFn: addSSLCertificate,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
       setIsAddDialogOpen(false);
       toast.success(t('sslCertificateAdded'));
     },
@@ -78,7 +79,7 @@ export const SSLDomainContent = () => {
       return refreshedCert;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
       setIsEditDialogOpen(false);
       setSelectedCertificate(null);
       toast.success(t('sslCertificateUpdated'));
@@ -92,7 +93,7 @@ export const SSLDomainContent = () => {
   const deleteMutation = useMutation({
     mutationFn: deleteSSLCertificate,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
       toast.success(t('sslCertificateDeleted'));
     },
     onError: (error) => {
@@ -104,7 +105,7 @@ export const SSLDomainContent = () => {
   const refreshMutation = useMutation({
     mutationFn: checkAndUpdateCertificate,
     onSuccess: (data) => {
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
       setRefreshingId(null);
       // Removed individual success toast notification
     },
@@ -112,7 +113,7 @@ export const SSLDomainContent = () => {
       setRefreshingId(null);
       
       // Still refresh the data to show any partial information that was saved
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
       // Removed individual error toast notification
     }
   });
@@ -121,7 +122,7 @@ export const SSLDomainContent = () => {
   const refreshAllMutation = useMutation({
     mutationFn: refreshAllCertificates,
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
       setIsRefreshingAll(false);
       
       if (result.failed === 0) {
@@ -137,7 +138,7 @@ export const SSLDomainContent = () => {
       setIsRefreshingAll(false);
       
       // Still refresh the data to show any partial information
-      queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      void invalidateInventoryQueries(queryClient);
     }
   });
 

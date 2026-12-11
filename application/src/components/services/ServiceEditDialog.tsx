@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dialog";
 import { ServiceForm } from "./ServiceForm";
 import { Service } from "@/types/service.types";
+import { invalidateInventoryQueries } from "@/services/assetService";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState, useEffect } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -32,8 +33,8 @@ export function ServiceEditDialog({ open, onOpenChange, service }: ServiceEditDi
   }, [open]);
   
   const handleSuccess = () => {
-    // Invalidate the services query to trigger a refetch
-    queryClient.invalidateQueries({ queryKey: ["services"] });
+    // Invalidate services & topology inventory queries to trigger a refetch
+    void invalidateInventoryQueries(queryClient);
     setIsSubmitting(false);
     onOpenChange(false);
   };

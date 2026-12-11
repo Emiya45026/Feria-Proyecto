@@ -33,10 +33,13 @@ import { useSidebar } from "@/contexts/SidebarContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useAIChat } from "@/contexts/AIChatContext";
+import { pb } from "@/lib/pocketbase";
 import { authService } from "@/services/authService";
 import { assetService, getHealthBadge } from "@/services/assetService";
 import { serverService } from "@/services/serverService";
 import { serviceService } from "@/services/serviceService";
+import { DockerContainer } from "@/types/docker.types";
+import { SSLCertificate } from "@/services/ssl/types";
 import { AITopologyReviewResponse, aiService } from "@/services/aiService";
 import {
   TopologyNode,
@@ -141,36 +144,93 @@ const Topology3D: React.FC = () => {
 
   const {
     data: assets = [],
+    isLoading: loadingAssets,
     isFetching: fetchingAssets,
+    error: assetsError,
     refetch: refetchAssets,
   } = useQuery({
     queryKey: ["topology-assets"],
-    queryFn: () => assetService.getAssets(),
+    queryFn: () => assetService.getAssetsStrict(),
+    staleTime: 0,
+    refetchOnMount: "always",
     refetchInterval: 20000,
   });
 
   const {
     data: servers = [],
+    isLoading: loadingServers,
     isFetching: fetchingServers,
+    error: serversError,
     refetch: refetchServers,
   } = useQuery({
     queryKey: ["topology-servers"],
     queryFn: () => serverService.getServers(),
+    staleTime: 0,
+    refetchOnMount: "always",
     refetchInterval: 20000,
   });
 
   const {
     data: services = [],
+    isLoading: loadingServices,
     isFetching: fetchingServices,
+    error: servicesError,
     refetch: refetchServices,
   } = useQuery({
     queryKey: ["topology-services"],
     queryFn: () => serviceService.getServices(),
+    staleTime: 0,
+    refetchOnMount: "always",
     refetchInterval: 20000,
   });
 
-  const isRefreshing = fetchingAssets || fetchingServers || fetchingServices;
-  const hasRealInventory = assets.length > 0 || servers.length > 0 || services.length > 0;
+  const {
+    data: sslCertificates = [],
+    isLoading: loadingSsl,
+    isFetching: fetchingSsl,
+    error: sslError,
+    refetch: refetchSsl,
+  } = useQuery({
+    queryKey: ["topology-ssl"],
+    queryFn: () =>
+      pb.collection("ssl_certificates").getFullList<SSLCertificate>({
+        sort: "-created",
+        requestKey: null,
+      }),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: 20000,
+  });
+
+  const {
+    data: dockers = [],
+    isLoading: loadingDockers,
+    isFetching: fetchingDockers,
+    error: dockersError,
+    refetch: refetchDockers,
+  } = useQuery({
+    queryKey: ["topology-dockers"],
+    queryFn: () =>
+      pb.collection("dockers").getFullList<DockerContainer>({
+        sort: "-created",
+        requestKey: null,
+      }),
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchInterval: 20000,
+  });
+
+  const isInitialLoading =
+    loadingAssets || loadingServers || loadingServices || loadingSsl || loadingDockers;
+  const isRefreshing =
+    fetchingAssets || fetchingServers || fetchingServices || fetchingSsl || fetchingDockers;
+  const inventoryError = assetsError || serversError || servicesError || sslError || dockersError;
+  const hasRealInventory =
+    assets.length > 0 ||
+    servers.length > 0 ||
+    services.length > 0 ||
+    sslCertificates.length > 0 ||
+    dockers.length > 0;
   const usingDemo = forceDemoMode !== null ? forceDemoMode : !hasRealInventory;
 
   const graph = useMemo(() => {
@@ -181,12 +241,25 @@ const Topology3D: React.FC = () => {
       assets,
       servers,
       services,
+      dockers,
+      sslCertificates,
       language,
       branchFilter,
       healthFilter,
       searchQuery,
     });
-  }, [usingDemo, assets, servers, services, language, branchFilter, healthFilter, searchQuery]);
+  }, [
+    usingDemo,
+    assets,
+    servers,
+    services,
+    dockers,
+    sslCertificates,
+    language,
+    branchFilter,
+    healthFilter,
+    searchQuery,
+  ]);
 
   const nodeById = useMemo(() => {
     const map = new Map<string, TopologyNode>();
@@ -225,6 +298,8 @@ const Topology3D: React.FC = () => {
     refetchAssets();
     refetchServers();
     refetchServices();
+    refetchSsl();
+    refetchDockers();
   };
 
   const handleSelectAndFocus = useCallback((node: TopologyNode | null, focusCamera = false) => {
@@ -236,6 +311,7 @@ const Topology3D: React.FC = () => {
 
   const handleInspectNode = useCallback((node: TopologyNode) => {
     if (node.isVirtualContainer || node.isDemo) return;
+    if (!node.asset && !node.server && !node.service) return;
     setCloserLookTarget({
       asset: node.asset || null,
       server: node.server || null,
@@ -461,8 +537,24 @@ const Topology3D: React.FC = () => {
             </div>
           </div>
 
-          {/* Demo / WebGL Fallback Notices */}
-          {usingDemo && !hasRealInventory && (
+          {/* Demo / Error / WebGL Fallback Notices */}
+          {inventoryError && (
+            <div className="cyber-panel px-4 py-2.5 flex items-center justify-between gap-2 text-xs border-red-700/40 text-red-800 dark:text-red-300">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                <span>
+                  {isEs
+                    ? `No se pudo consultar parte del inventario real: ${inventoryError instanceof Error ? inventoryError.message : "Error de conexión"}.`
+                    : `Could not load some live inventory data: ${inventoryError instanceof Error ? inventoryError.message : "Connection error"}.`}
+                </span>
+              </div>
+              <Button size="sm" variant="outline" className="h-7 text-xs shrink-0" onClick={handleRefreshAll}>
+                {isEs ? "Reintentar" : "Retry"}
+              </Button>
+            </div>
+          )}
+
+          {!isInitialLoading && usingDemo && !hasRealInventory && (
             <div className="cyber-panel px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Sparkles className="h-4 w-4 text-amber-700 dark:text-amber-400 shrink-0" />
@@ -694,7 +786,14 @@ const Topology3D: React.FC = () => {
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
             {/* Viewport Container */}
             <div className="xl:col-span-9 cyber-panel relative overflow-hidden h-[540px] lg:h-[600px]">
-              {graph.stats.totalInfra === 0 ? (
+              {isInitialLoading && forceDemoMode === null ? (
+                <div className="flex flex-col items-center justify-center h-full gap-2 text-xs text-muted-foreground font-mono">
+                  <Compass className="h-6 w-6 animate-spin text-foreground/60" />
+                  <span>
+                    {isEs ? "Cargando inventario real en vivo…" : "Loading live infrastructure inventory…"}
+                  </span>
+                </div>
+              ) : graph.stats.totalInfra === 0 ? (
                 <div className="flex flex-col items-center justify-center h-full text-center px-6 space-y-3">
                   <Network className="h-10 w-10 text-muted-foreground/60" />
                   <div className="space-y-1">
@@ -831,7 +930,9 @@ const Topology3D: React.FC = () => {
                       </Button>
                     )}
 
-                    {!selectedNode.isVirtualContainer && !selectedNode.isDemo && (
+                    {!selectedNode.isVirtualContainer &&
+                      !selectedNode.isDemo &&
+                      Boolean(selectedNode.asset || selectedNode.server || selectedNode.service) && (
                       <Button
                         size="sm"
                         className="h-8 text-xs gap-1.5 flex-1"

@@ -9,18 +9,12 @@ export type { Service, UptimeData, CreateServiceParams };
 export const serviceService = {
   async getServices(): Promise<Service[]> {
     try {
-      // First get the total count of records
-      const countResponse = await pb.collection('services').getList(1, 1, {
+      const items = await pb.collection('services').getFullList({
         sort: 'name',
+        requestKey: null,
       });
-      const totalRecords = countResponse.totalItems;
-      
-      // Then fetch all records using the total count as the limit
-      const response = await pb.collection('services').getList(1, totalRecords, {
-        sort: 'name',
-      });
-      
-      return response.items.map(item => ({
+
+      return items.map(item => ({
         id: item.id,
         name: item.name,
         url: item.url || "",  // Ensure proper URL mapping

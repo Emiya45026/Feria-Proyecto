@@ -8,6 +8,8 @@ import {
 } from "@/services/assetService";
 import { Server } from "@/types/server.types";
 import { Service } from "@/types/service.types";
+import { DockerContainer } from "@/types/docker.types";
+import { SSLCertificate } from "@/services/ssl/types";
 import { HardwareModelId, resolveHardwareModel } from "@/services/hardwareCatalog";
 
 export type TopologyNodeKind =
@@ -88,6 +90,8 @@ export interface TopologyBuildInput {
   assets: BusinessAsset[];
   servers: Server[];
   services: Service[];
+  dockers?: DockerContainer[];
+  sslCertificates?: SSLCertificate[];
   language: string;
   branchFilter?: string;
   healthFilter?: "all" | "up" | "low" | "down" | "impacted";
@@ -496,6 +500,8 @@ export function buildTopologyGraph(input: TopologyBuildInput): TopologyGraph {
     assets,
     servers,
     services,
+    dockers = [],
+    sslCertificates = [],
     language,
     branchFilter = "all",
     healthFilter = "all",
@@ -518,6 +524,8 @@ export function buildTopologyGraph(input: TopologyBuildInput): TopologyGraph {
   const defaultBranchLabel = isEs ? "Sede Principal" : "Main Branch";
   const serversBranchLabel = isEs ? "Servidores Directos" : "Direct Servers";
   const servicesBranchLabel = isEs ? "Servicios Web / Red" : "Monitored Services";
+  const dockerBranchLabel = isEs ? "Contenedores Docker" : "Docker Containers";
+  const sslBranchLabel = isEs ? "Certificados SSL / TLS" : "SSL / TLS Certificates";
 
   const root: DraftNode = {
     id: "core-root",
@@ -713,6 +721,7 @@ export function buildTopologyGraph(input: TopologyBuildInput): TopologyGraph {
   }
 
   // 3. Attach unlinked Services (auto-parent under matching host IP if possible!)
+  const serviceHostMap = new Map<string, DraftNode>();
   for (const svc of services) {
     if (coveredServiceIds.has(svc.id)) continue;
     const evalSvc = evaluateStandaloneServiceHealth(svc, isEs);
@@ -748,6 +757,140 @@ export function buildTopologyGraph(input: TopologyBuildInput): TopologyGraph {
     };
 
     parentDraft.children.push(draft);
+    if (hostCandidate && !serviceHostMap.has(hostCandidate)) {
+      serviceHostMap.set(hostCandidate, draft);
+    }
+  }
+
+  // 4. Attach Docker Containers (parent under matching host server/asset when available)
+  for (const container of dockers) {
+    const normHost = normalizeHost(container.hostname);
+    const normIp = normalizeHost(container.ip_address);
+    const matchedParent =
+      (normHost && hostToDraftNode.get(normHost)) ||
+      (normIp && hostToDraftNode.get(normIp)) ||
+      undefined;
+    const parentDraft = matchedParent || ensureBranchNode(dockerBranchLabel);
+
+    const rawStatus = (container.status || "").toLowerCase();
+    let status: EffectiveHealth = "up";
+    if (rawStatus.includes("paused")) {
+      status = "paused";
+    } else if (
+      rawStatus.includes("exited") ||
+      rawStatus.includes("stopped") ||
+      rawStatus.includes("dead") ||
+      rawStatus === "down"
+    ) {
+      status = "down";
+    } else if (
+      rawStatus.includes("unhealthy") ||
+      rawStatus.includes("restarting") ||
+      rawStatus.includes("warning")
+    ) {
+      status = "low";
+    }
+
+    const cpuPct = Math.round(Number(container.cpu_usage || 0) * 10) / 10;
+    const ramTotal = Number(container.ram_total || 0);
+    const ramUsed = Number(container.ram_used || 0);
+    const ramPct = ramTotal > 0 ? Math.round((ramUsed / ramTotal) * 1000) / 10 : 0;
+    const diskTotal = Number(container.disk_total || 0);
+    const diskUsed = Number(container.disk_used || 0);
+    const diskPct = diskTotal > 0 ? Math.round((diskUsed / diskTotal) * 1000) / 10 : 0;
+
+    parentDraft.children.push({
+      id: `docker-${container.id}`,
+      parentId: parentDraft.id,
+      label: container.name || container.hostname || container.docker_id,
+      subtitle: container.os_template
+        ? `Docker · ${container.os_template}`
+        : `Docker · ${container.hostname || container.ip_address || "Container"}`,
+      kind: "service",
+      hardwareLabel: container.os_template ? `Docker (${container.os_template})` : "Docker Container",
+      branch: matchedParent ? matchedParent.branch : dockerBranchLabel,
+      status,
+      criticality: "medium",
+      ipOrHost: container.ip_address || container.hostname || container.docker_id,
+      reasons: [
+        isEs
+          ? `Contenedor Docker estado "${container.status || "running"}"${container.uptime ? ` (uptime: ${container.uptime})` : ""}`
+          : `Docker container status "${container.status || "running"}"${container.uptime ? ` (uptime: ${container.uptime})` : ""}`,
+      ],
+      cpuPct,
+      ramPct,
+      diskPct,
+      responseMs: 0,
+      isVirtualContainer: false,
+      isDemo: false,
+      children: [],
+      depth: 2,
+      leafWeight: 1,
+      descendantIds: [],
+      cascadeImpacted: false,
+      position3D: { x: 0, y: 0, z: 0 },
+      position2D: { x: 0, y: 0 },
+    });
+  }
+
+  // 5. Attach Monitored SSL Certificates (parent under matching host/service or SSL branch)
+  for (const cert of sslCertificates) {
+    const normDomain = normalizeHost(cert.domain);
+    const normIp = normalizeHost(cert.resolved_ip);
+    const matchedParent =
+      (normDomain && (hostToDraftNode.get(normDomain) || serviceHostMap.get(normDomain))) ||
+      (normIp && hostToDraftNode.get(normIp)) ||
+      undefined;
+    const parentDraft = matchedParent || ensureBranchNode(sslBranchLabel);
+
+    const rawStatus = (cert.status || "").toLowerCase();
+    const daysLeft = typeof cert.days_left === "number" ? cert.days_left : Number(cert.days_left ?? 0);
+    const warnThresh = Number(cert.warning_threshold) || 30;
+
+    let status: EffectiveHealth = "up";
+    if (rawStatus === "expired" || rawStatus === "error" || rawStatus === "invalid" || rawStatus === "down") {
+      status = "down";
+    } else if (rawStatus === "expiring_soon" || rawStatus === "warning" || rawStatus === "pending") {
+      status = "low";
+    } else if (rawStatus !== "valid") {
+      if (daysLeft <= 0) status = "down";
+      else if (daysLeft <= warnThresh) status = "low";
+    }
+
+    const issuerLabel = cert.issuer_o || cert.issuer_cn || "TLS / X.509";
+    parentDraft.children.push({
+      id: `ssl-${cert.id}`,
+      parentId: parentDraft.id,
+      label: `SSL · ${cert.domain}`,
+      subtitle:
+        daysLeft > 0
+          ? `${issuerLabel} · ${daysLeft}d`
+          : issuerLabel,
+      kind: "service",
+      hardwareLabel: `SSL/TLS (${issuerLabel})`,
+      branch: matchedParent ? matchedParent.branch : sslBranchLabel,
+      status,
+      criticality: "high",
+      ipOrHost: cert.resolved_ip ? `${cert.domain} (${cert.resolved_ip})` : cert.domain,
+      reasons: [
+        isEs
+          ? `Certificado SSL emitido por ${issuerLabel} (${cert.status || "valid"}${daysLeft ? `, ${daysLeft} días restantes` : ""})`
+          : `SSL certificate issued by ${issuerLabel} (${cert.status || "valid"}${daysLeft ? `, ${daysLeft} days left` : ""})`,
+      ],
+      cpuPct: 0,
+      ramPct: 0,
+      diskPct: 0,
+      responseMs: 0,
+      isVirtualContainer: false,
+      isDemo: false,
+      children: [],
+      depth: 2,
+      leafWeight: 1,
+      descendantIds: [],
+      cascadeImpacted: false,
+      position3D: { x: 0, y: 0, z: 0 },
+      position2D: { x: 0, y: 0 },
+    });
   }
 
   // Sort branches and children deterministically for stable camera framing

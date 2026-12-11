@@ -4,7 +4,10 @@ import { Server, ServerStats } from '@/types/server.types';
 export const serverService = {
   async getServers(): Promise<Server[]> {
     try {
-      const records = await pb.collection('servers').getFullList<Server>();
+      const records = await pb.collection('servers').getFullList<Server>({
+        sort: 'name',
+        requestKey: null,
+      });
       return records;
     } catch (error) {
       throw error;

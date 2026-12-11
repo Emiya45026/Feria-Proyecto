@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { pb, getCurrentEndpoint } from "@/lib/pocketbase";
 import { Server } from "@/types/server.types";
 import { Service } from "@/types/service.types";
@@ -413,14 +414,38 @@ function extractHostFromUrl(raw?: string): string {
   }
 }
 
+const INVENTORY_QUERY_KEYS = [
+  ["business-assets"],
+  ["topology-assets"],
+  ["servers-for-assets"],
+  ["topology-servers"],
+  ["servers"],
+  ["services-for-assets"],
+  ["topology-services"],
+  ["services"],
+  ["ssl-certificates"],
+  ["topology-ssl"],
+  ["dockers"],
+  ["topology-dockers"],
+] as const;
+
+export async function invalidateInventoryQueries(queryClient: QueryClient): Promise<void> {
+  await Promise.all(
+    INVENTORY_QUERY_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey: [...queryKey] }))
+  );
+}
+
 export const assetService = {
+  async getAssetsStrict(): Promise<BusinessAsset[]> {
+    return pb.collection("business_assets").getFullList<BusinessAsset>({
+      sort: "name",
+      requestKey: null,
+    });
+  },
+
   async getAssets(): Promise<BusinessAsset[]> {
     try {
-      const records = await pb.collection("business_assets").getFullList<BusinessAsset>({
-        sort: "name",
-        requestKey: null,
-      });
-      return records;
+      return await this.getAssetsStrict();
     } catch (error) {
       console.error("Failed to fetch business_assets:", error);
       return [];

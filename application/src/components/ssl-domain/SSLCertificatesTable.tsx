@@ -35,6 +35,7 @@ import { SSLCertificateActions } from "./SSLCertificateActions";
 import { SSLCertificateDetailDialog } from "./SSLCertificateDetailDialog";
 import { SSLPagination } from "./SSLPagination";
 import { fetchSSLCertificates, addSSLCertificate, deleteSSLCertificate } from "@/services/sslCertificateService";
+import { invalidateInventoryQueries } from "@/services/assetService";
 import { pb } from "@/lib/pocketbase";
 import { SSLCertificate } from "@/types/ssl.types";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -73,7 +74,7 @@ export const SSLCertificatesTable = () => {
     setIsSubmitting(true);
     try {
       await addSSLCertificate(data);
-      await queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      await invalidateInventoryQueries(queryClient);
       setShowAddDialog(false);
       toast.success(t('certificateAdded'));
     } catch (error) {
@@ -95,7 +96,7 @@ export const SSLCertificatesTable = () => {
         check_interval: updatedCertificate.check_interval,
       });
       
-      await queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      await invalidateInventoryQueries(queryClient);
       setShowEditDialog(false);
       setSelectedCertificate(null);
       toast.success(t('certificateUpdated'));
@@ -112,7 +113,7 @@ export const SSLCertificatesTable = () => {
     setIsSubmitting(true);
     try {
       await deleteSSLCertificate(selectedCertificate.id);
-      await queryClient.invalidateQueries({ queryKey: ['ssl-certificates'] });
+      await invalidateInventoryQueries(queryClient);
       setShowDeleteDialog(false);
       setSelectedCertificate(null);
       toast.success(t('certificateDeleted'));

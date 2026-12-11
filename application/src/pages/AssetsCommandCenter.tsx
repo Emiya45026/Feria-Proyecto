@@ -37,6 +37,7 @@ import {
   evaluateAssetHealth,
   getCategoryLabel,
   getHealthBadge,
+  invalidateInventoryQueries,
 } from "@/services/assetService";
 import { resolveHardwareModel } from "@/services/hardwareCatalog";
 import { AssetFormDialog } from "@/components/assets/AssetFormDialog";
@@ -206,7 +207,7 @@ const AssetsCommandCenter: React.FC = () => {
           : `${data.name} added to inventory.`,
       });
     }
-    await queryClient.invalidateQueries({ queryKey: ["business-assets"] });
+    await invalidateInventoryQueries(queryClient);
     await refetchAssets();
     setRecentAssetSnapshot(null);
   };
@@ -224,6 +225,7 @@ const AssetsCommandCenter: React.FC = () => {
         setJustCreatedAssetId(null);
       }
       toast({ title: isEs ? "Activo eliminado" : "Asset deleted", description: asset.name });
+      await invalidateInventoryQueries(queryClient);
       refetchAssets();
     } catch (err) {
       toast({
@@ -305,6 +307,7 @@ const AssetsCommandCenter: React.FC = () => {
           ? `Se registraron ${created} nodo(s) como Activos ViperIDS.`
           : `Registered ${created} infrastructure target(s) as ViperIDS Assets.`,
       });
+      await invalidateInventoryQueries(queryClient);
       await refetchAssets();
       setRecentAssetSnapshot(null);
     } catch (err) {

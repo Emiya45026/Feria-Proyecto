@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect, useCallback } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { Sidebar } from "@/components/dashboard/Sidebar";
@@ -8,6 +8,7 @@ import { ServerStatsCards } from "@/components/servers/ServerStatsCards";
 import { ServerTable } from "@/components/servers/ServerTable";
 import { AddServerAgentDialog } from "@/components/servers/AddServerAgentDialog";
 import { serverService } from "@/services/serverService";
+import { invalidateInventoryQueries } from "@/services/assetService";
 import { Server, ServerStats } from "@/types/server.types";
 import { authService } from "@/services/authService";
 import { useNavigate } from "react-router-dom";
@@ -17,6 +18,7 @@ import { Plus } from "lucide-react";
 const InstanceMonitoring = () => {
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   
   const [stats, setStats] = useState<ServerStats>({
     total: 0,
@@ -45,6 +47,11 @@ const InstanceMonitoring = () => {
     navigate('/login');
   };
 
+  const handleRefreshAllServers = useCallback(() => {
+    void invalidateInventoryQueries(queryClient);
+    void refetch();
+  }, [queryClient, refetch]);
+
   return (
     <div className="flex h-screen overflow-hidden bg-background text-foreground">
       <Sidebar />
@@ -71,7 +78,7 @@ const InstanceMonitoring = () => {
             </div>
 
             <ServerStatsCards stats={stats} />
-            <ServerTable servers={servers} isLoading={isLoading} onRefresh={refetch} />
+            <ServerTable servers={servers} isLoading={isLoading} onRefresh={handleRefreshAllServers} />
           </div>
         </main>
       </div>
@@ -79,7 +86,7 @@ const InstanceMonitoring = () => {
       <AddServerAgentDialog
         open={addDialogOpen}
         onOpenChange={setAddDialogOpen}
-        onAgentAdded={refetch}
+        onAgentAdded={handleRefreshAllServers}
       />
     </div>
   );
